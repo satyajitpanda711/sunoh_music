@@ -26,9 +26,19 @@ function getCookiesArgs(): string[] {
   const b64 = process.env.YTDLP_COOKIES_B64?.trim();
   if (b64) {
     try {
-      const decoded = Buffer.from(b64, "base64").toString("utf8");
+      const content =
+        b64.includes("# Netscape") || b64.includes(".youtube.com\t")
+          ? b64
+          : Buffer.from(b64, "base64").toString("utf8");
+
+      if (!content.includes("youtube.com") && !content.includes("# Netscape")) {
+        console.error("[yt-dlp] YTDLP_COOKIES_B64 does not look like Netscape cookies");
+        cachedCookiesPath = null;
+        return [];
+      }
+
       const targetPath = path.join(os.tmpdir(), "sunoh-ytdlp-cookies.txt");
-      fs.writeFileSync(targetPath, decoded, { mode: 0o600 });
+      fs.writeFileSync(targetPath, content, { mode: 0o600 });
       cachedCookiesPath = targetPath;
       console.log(`[yt-dlp] Wrote cookies file from YTDLP_COOKIES_B64`);
       return ["--cookies", targetPath];
