@@ -441,3 +441,55 @@ export async function getRelatedTracks(
 
   return results;
 }
+
+let playerClientPromise: Promise<Innertube> | null = null;
+
+function getPlayerClient(): Promise<Innertube> {
+  if (!playerClientPromise) {
+    playerClientPromise = Innertube.create({ retrieve_player: true }).catch(
+      (err) => {
+        playerClientPromise = null;
+        throw err;
+      }
+    );
+  }
+  return playerClientPromise;
+}
+
+/**
+ * Fallback audio stream resolver using youtubei.js (ANDROID / IOS / WEB clients)
+ * when yt-dlp fails.
+ */
+export async function getYtmAudioStream(videoId: string): Promise<string> {
+  const cleanId = videoId.trim();
+  if (!cleanId) return "";
+
+  const yt = await getPlayerClient();
+  const clients: Array<"ANDROID" | "IOS" | "WEB"> = ["ANDROID", "IOS", "WEB"];
+
+  for (const client of clients) {
+    try {
+      const info = await yt.getBasicInfo(cleanId, { client });
+      const format = info.chooseFormat({
+        type: "audio",
+        quality: "best",
+      });
+      const url = format?.url
+        ? format.url
+        : format
+          ? await format.decipher(yt.session.player)
+          : "";
+      if (url && url.startsWith("http")) {
+        console.log(`[youtubei.js] Resolved stream via ${client} for ${cleanId}`);
+        return url;
+      }
+    } catch (err) {
+      console.warn(
+        `[youtubei.js] ${client} stream fallback failed for ${cleanId}:`,
+        err instanceof Error ? err.message : String(err)
+      );
+    }
+  }
+
+  return "";
+}

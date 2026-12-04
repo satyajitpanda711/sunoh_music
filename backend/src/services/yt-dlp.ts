@@ -1,10 +1,45 @@
 import { execFile } from "child_process";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import { promisify } from "util";
 import mongoose from "mongoose";
 import { cleanTrackMetadata } from "./track-cleaner.js";
 import { Song } from "../models/Song.js";
+import { getYtmAudioStream } from "./ytmusic.js";
 
 const execFileAsync = promisify(execFile);
+
+let cachedCookiesPath: string | null | undefined;
+
+function getCookiesArgs(): string[] {
+  if (cachedCookiesPath === null) return [];
+  if (cachedCookiesPath) return ["--cookies", cachedCookiesPath];
+
+  const explicitPath = process.env.YTDLP_COOKIES_PATH?.trim();
+  if (explicitPath && fs.existsSync(explicitPath)) {
+    cachedCookiesPath = explicitPath;
+    console.log(`[yt-dlp] Using cookies file from YTDLP_COOKIES_PATH`);
+    return ["--cookies", explicitPath];
+  }
+
+  const b64 = process.env.YTDLP_COOKIES_B64?.trim();
+  if (b64) {
+    try {
+      const decoded = Buffer.from(b64, "base64").toString("utf8");
+      const targetPath = path.join(os.tmpdir(), "sunoh-ytdlp-cookies.txt");
+      fs.writeFileSync(targetPath, decoded, { mode: 0o600 });
+      cachedCookiesPath = targetPath;
+      console.log(`[yt-dlp] Wrote cookies file from YTDLP_COOKIES_B64`);
+      return ["--cookies", targetPath];
+    } catch (err) {
+      console.error("[yt-dlp] Failed to decode YTDLP_COOKIES_B64:", err);
+    }
+  }
+
+  cachedCookiesPath = null;
+  return [];
+}
 
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{6,20}$/;
 
@@ -45,6 +80,7 @@ export async function searchSongs(query: string): Promise<SongMetadata[]> {
       "--no-warnings",
       "--force-ipv4",
       "--no-check-certificates",
+      ...getCookiesArgs(),
     ]));
   } catch (err: any) {
     throw new Error(`yt-dlp search failed: ${err.stderr ?? err.message}`);
@@ -143,6 +179,7 @@ export const getAudioUrl = async (videoId: string): Promise<SongUrl> => {
     "--no-check-certificates",
     "--no-warnings",
     "--no-playlist",
+    ...getCookiesArgs(),
   ];
 
   // Priority order:
@@ -178,6 +215,22 @@ export const getAudioUrl = async (videoId: string): Promise<SongUrl> => {
       lastError = err instanceof Error ? err : new Error(String(err));
       console.log("FAILED:", lastError.message.slice(0, 100));
     }
+  }
+
+  // Fallback to youtubei.js (IOS / ANDROID / WEB) if yt-dlp fails
+  try {
+    const fallbackUrl = await getYtmAudioStream(cleanId);
+    if (fallbackUrl) {
+      return {
+        audioUrl: fallbackUrl,
+        title: "",
+        artist: "",
+        duration: "",
+        thumbnail: "",
+      };
+    }
+  } catch (fallbackErr) {
+    console.warn("youtubei.js stream fallback error:", fallbackErr);
   }
 
   throw new Error(
