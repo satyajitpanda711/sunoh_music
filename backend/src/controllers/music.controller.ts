@@ -88,21 +88,36 @@ export async function searchMusic(req: Request, res: Response) {
 }
 
 export async function streamMusic(req: Request, res: Response) {
-  try {
-    const videoId = req.params.videoId;
+  const videoId = req.params.videoId;
+  let trackLabel = String(videoId ?? "");
 
+  try {
     if (!isValidVideoId(videoId)) {
       return res.status(400).json({ error: "Valid YouTube video ID is required" });
     }
 
+    if (mongoose.connection.readyState === 1) {
+      const songDoc = await Song.findOne({ videoId })
+        .select("title artistName")
+        .lean();
+      if (songDoc?.title) {
+        trackLabel = `${songDoc.title}${
+          songDoc.artistName ? ` — ${songDoc.artistName}` : ""
+        } (${videoId})`;
+      }
+    }
+
+    console.log(`[STREAM] Resolving ${trackLabel}`);
     const result = await resolveStreamWithCache(videoId);
     if (!result.audioUrl) {
+      console.error(`[STREAM ERROR] Empty audioUrl for ${trackLabel}`);
       return res.status(502).json({ error: "Failed to get song URL" });
     }
 
+    console.log(`[STREAM] Ready ${trackLabel}`);
     return res.json({ ...result });
   } catch (error) {
-    console.error("Stream error:", error);
+    console.error(`[STREAM ERROR] ${trackLabel}:`, error);
     return res.status(502).json({ error: "Failed to stream" });
   }
 }
@@ -121,11 +136,12 @@ export async function playMusicProxy(req: Request, res: Response) {
   try {
     result = await resolveStreamWithCache(videoId);
   } catch (err) {
-    console.error("getSongUrl failed:", err);
+    console.error(`[PROXY ERROR] Failed to resolve stream for ${videoId}:`, err);
     return res.status(502).send("Failed to resolve stream URL");
   }
 
   if (!result.audioUrl) {
+    console.error(`[PROXY ERROR] Stream not found for ${videoId}`);
     return res.status(404).send("Stream not found");
   }
 
@@ -528,10 +544,24 @@ export async function recordPlayHistoryEvent(
       ...(req.userId ? { userId: req.userId } : {}),
     });
 
+    const playingTitle =
+      (typeof req.body?.title === "string" && req.body.title.trim()) ||
+      localTitle ||
+      videoId ||
+      "Unknown Track";
+    const playingArtist =
+      (typeof req.body?.artist === "string" && req.body.artist.trim()) ||
+      localArtist ||
+      "Unknown Artist";
+
+    console.log(
+      `[NOW PLAYING] "${playingTitle}" — ${playingArtist} | source=${rawSource} context=${rawContext || "unknown"} user=${req.userId || "guest"}`
+    );
+
     invalidateRecommendationCache(req.userId);
     return res.status(202).json({ accepted: true, ...outcome });
   } catch (error) {
-    console.error("recordPlayHistoryEvent error:", error);
+    console.error("[NOW PLAYING ERROR] recordPlayHistoryEvent:", error);
     return res.status(500).json({ error: "Failed to record play event" });
   }
 }
