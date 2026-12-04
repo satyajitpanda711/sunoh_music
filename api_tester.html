@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunoh API Tester</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181b24;
+      --surface-2: #202430;
+      --border: #2c3142;
+      --text: #e6e9f2;
+      --muted: #939ab0;
+      --accent: #7c5cff;
+      --accent-hover: #6a46ff;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .base-url-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .base-url-bar label {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button.secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    button.secondary:hover {
+      border-color: var(--accent);
+      background: #262b3a;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(124, 92, 255, 0.18);
+      color: #c4b5fd;
+      border: 1px solid rgba(124, 92, 255, 0.35);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .row input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 10px 0 6px;
+      font-family: var(--mono);
+    }
+
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+
+    .pill.ok { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .pill.err { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+    .pill.wait { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+
+    pre {
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 8px 0 0;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      overflow-x: auto;
+      max-height: 320px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 10px;
+      height: 38px;
+    }
+
+    .results-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      max-height: 380px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .song-item {
+      display: flex;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      align-items: center;
+    }
+
+    .song-item img {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #0b0d12;
+      flex-shrink: 0;
+    }
+
+    .song-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .song-title {
+      font-size: 0.86rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .song-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .song-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .song-actions button {
+      padding: 4px 8px;
+      font-size: 0.74rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Sunoh API Tester</h1>
+      <div class="base-url-bar">
+        <label for="baseUrl">Base URL</label>
+        <input id="baseUrl" type="text" value="http://localhost:5000" style="width: 240px;" />
+        <button id="healthBtn" onclick="checkHealth()">Ping /</button>
+        <span id="healthStatus" class="status-line" style="margin:0;"></span>
+      </div>
+    </header>
+
+    <!-- Search Endpoint -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title"><span class="badge">GET</span> /music/search</h2>
+      </div>
+      <div class="row">
+        <input id="searchQuery" type="text" placeholder="Search song or artist (e.g. Kesariya)" value="Kesariya" />
+        <button onclick="runSearch()">Search</button>
+      </div>
+      <div id="searchStatus" class="status-line"></div>
+      <div id="searchResults" class="results-list"></div>
+      <details style="margin-top: 10px;">
+        <summary style="cursor:pointer; font-size:0.82rem; color:var(--muted);">Raw JSON</summary>
+        <pre id="searchRaw">No request yet.</pre>
+      </details>
+    </section>
+
+    <div class="grid">
+      <!-- Stream Endpoint -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title"><span class="badge">GET</span> /music/stream/:videoId</h2>
+        </div>
+        <div class="row">
+          <input id="streamVideoId" type="text" placeholder="YouTube videoId (e.g. BddP6PYo2gs)" value="BddP6PYo2gs" />
+          <button onclick="runStream()">Fetch URL</button>
+        </div>
+        <div id="streamStatus" class="status-line"></div>
+        <audio id="streamAudio" controls preload="none"></audio>
+        <pre id="streamRaw">No request yet.</pre>
+      </section>
+
+      <!-- Play Proxy Endpoint -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title"><span class="badge">GET</span> /music/play/:videoId</h2>
+        </div>
+        <div class="row">
+          <input id="playVideoId" type="text" placeholder="YouTube videoId (e.g. BddP6PYo2gs)" value="BddP6PYo2gs" />
+          <button onclick="runPlay()">Load Proxy</button>
+          <button class="secondary" onclick="probePlayRange()">Test Range</button>
+        </div>
+        <div class="hint">Streams audio through backend proxy with Range seeking support.</div>
+        <div id="playStatus" class="status-line"></div>
+        <audio id="playAudio" controls preload="metadata"></audio>
+        <pre id="playRaw">No request yet.</pre>
+      </section>
+    </div>
+
+    <!-- Custom Request -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Custom Request</h2>
+      </div>
+      <div class="row">
+        <select id="customMethod">
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+        <input id="customPath" type="text" placeholder="/music/search?q=lofi" value="/" />
+        <button onclick="runCustom()">Send</button>
+      </div>
+      <textarea id="customBody" rows="3" placeholder='Optional JSON body for POST/PUT, e.g. {"key":"value"}' style="width:100%; margin-top:8px; font-family:var(--mono); font-size:0.82rem;"></textarea>
+      <div id="customStatus" class="status-line"></div>
+      <pre id="customRaw">No request yet.</pre>
+    </section>
+  </div>
+
+  <script>
+    const getBase = () => document.getElementById("baseUrl").value.trim().replace(/\/+$/, "");
+
+    function setStatus(elId, ok, label, ms) {
+      const el = document.getElementById(elId);
+      const cls = ok === null ? "wait" : ok ? "ok" : "err";
+      const time = ms !== undefined ? `<span>${ms} ms</span>` : "";
+      el.innerHTML = `<span class="pill ${cls}">${label}</span>${time}`;
+    }
+
+    function formatDuration(sec) {
+      if (!sec || isNaN(sec)) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    async function fetchJson(url, options) {
+      const t0 = performance.now();
+      const res = await fetch(url, options);
+      const ms = Math.round(performance.now() - t0);
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+      return { res, ms, data };
+    }
+
+    async function checkHealth() {
+      setStatus("healthStatus", null, "Checking...");
+      try {
+        const { res, ms, data } = await fetchJson(`${getBase()}/`);
+        setStatus("healthStatus", res.ok, `${res.status} ${res.statusText}`, ms);
+        if (typeof data === "object" && data.message) {
+          document.getElementById("healthStatus").innerHTML += `<span>${data.message}</span>`;
+        }
+      } catch (err) {
+        setStatus("healthStatus", false, `Error: ${err.message}`);
+      }
+    }
+
+    async function runSearch() {
+      const q = document.getElementById("searchQuery").value.trim();
+      const container = document.getElementById("searchResults");
+      const raw = document.getElementById("searchRaw");
+      container.innerHTML = "";
+      if (!q) return setStatus("searchStatus", false, "Enter a query");
+
+      setStatus("searchStatus", null, "Searching...");
+      try {
+        const { res, ms, data } = await fetchJson(`${getBase()}/music/search?q=${encodeURIComponent(q)}`);
+        setStatus("searchStatus", res.ok, `${res.status} ${res.statusText}`, ms);
+        raw.textContent = JSON.stringify(data, null, 2);
+
+        const list = Array.isArray(data?.results) ? data.results : [];
+        if (!list.length) {
+          container.innerHTML = `<div class="hint">No results returned.</div>`;
+          return;
+        }
+
+        container.innerHTML = list.map((song) => `
+          <div class="song-item">
+            <img src="${song.thumbnail || ""}" alt="" />
+            <div class="song-meta">
+              <div class="song-title" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</div>
+              <div class="song-sub">${escapeHtml(song.artist)} • ${formatDuration(song.duration)} • ${escapeHtml(song.id)}</div>
+              <div class="song-actions">
+                <button onclick="selectAndStream('${escapeAttr(song.id)}')">Stream</button>
+                <button class="secondary" onclick="selectAndPlay('${escapeAttr(song.id)}')">Play Proxy</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        setStatus("searchStatus", false, `Error: ${err.message}`);
+        raw.textContent = err.stack || err.message;
+      }
+    }
+
+    function selectAndStream(id) {
+      document.getElementById("streamVideoId").value = id;
+      runStream();
+    }
+
+    function selectAndPlay(id) {
+      document.getElementById("playVideoId").value = id;
+      runPlay();
+    }
+
+    async function runStream() {
+      const id = document.getElementById("streamVideoId").value.trim();
+      const raw = document.getElementById("streamRaw");
+      const audio = document.getElementById("streamAudio");
+      if (!id) return setStatus("streamStatus", false, "Enter a videoId");
+
+      setStatus("streamStatus", null, "Fetching URL...");
+      try {
+        const { res, ms, data } = await fetchJson(`${getBase()}/music/stream/${encodeURIComponent(id)}`);
+        setStatus("streamStatus", res.ok, `${res.status} ${res.statusText}`, ms);
+        raw.textContent = JSON.stringify(data, null, 2);
+        if (res.ok && data?.audioUrl) {
+          audio.src = data.audioUrl;
+          audio.play().catch(() => {});
+        }
+      } catch (err) {
+        setStatus("streamStatus", false, `Error: ${err.message}`);
+        raw.textContent = err.stack || err.message;
+      }
+    }
+
+    function runPlay() {
+      const id = document.getElementById("playVideoId").value.trim();
+      const audio = document.getElementById("playAudio");
+      const raw = document.getElementById("playRaw");
+      if (!id) return setStatus("playStatus", false, "Enter a videoId");
+
+      const url = `${getBase()}/music/play/${encodeURIComponent(id)}`;
+      setStatus("playStatus", null, "Loading proxy stream...");
+      raw.textContent = `Audio src set to:\n${url}`;
+      audio.onloadedmetadata = () => setStatus("playStatus", true, `Loaded (${formatDuration(audio.duration)})`);
+      audio.onerror = () => setStatus("playStatus", false, "Audio load error");
+      audio.src = url;
+      audio.play().catch(() => {});
+    }
+
+    async function probePlayRange() {
+      const id = document.getElementById("playVideoId").value.trim();
+      const raw = document.getElementById("playRaw");
+      if (!id) return setStatus("playStatus", false, "Enter a videoId");
+
+      setStatus("playStatus", null, "Probing Range bytes=0-1023...");
+      try {
+        const t0 = performance.now();
+        const res = await fetch(`${getBase()}/music/play/${encodeURIComponent(id)}`, {
+          headers: { Range: "bytes=0-1023" }
+        });
+        const ms = Math.round(performance.now() - t0);
+        const buf = await res.arrayBuffer();
+        const headers = {};
+        res.headers.forEach((v, k) => { headers[k] = v; });
+        setStatus("playStatus", res.ok, `${res.status} ${res.statusText}`, ms);
+        raw.textContent = JSON.stringify({
+          status: res.status,
+          bytesReceived: buf.byteLength,
+          headers
+        }, null, 2);
+      } catch (err) {
+        setStatus("playStatus", false, `Error: ${err.message}`);
+        raw.textContent = err.stack || err.message;
+      }
+    }
+
+    async function runCustom() {
+      const method = document.getElementById("customMethod").value;
+      const path = document.getElementById("customPath").value.trim() || "/";
+      const bodyText = document.getElementById("customBody").value.trim();
+      const raw = document.getElementById("customRaw");
+
+      const url = path.startsWith("http") ? path : `${getBase()}${path.startsWith("/") ? "" : "/"}${path}`;
+      const options = { method, headers: {} };
+      if (bodyText && method !== "GET" && method !== "DELETE") {
+        options.headers["Content-Type"] = "application/json";
+        options.body = bodyText;
+      }
+
+      setStatus("customStatus", null, "Sending...");
+      try {
+        const { res, ms, data } = await fetchJson(url, options);
+        setStatus("customStatus", res.ok, `${res.status} ${res.statusText}`, ms);
+        raw.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+      } catch (err) {
+        setStatus("customStatus", false, `Error: ${err.message}`);
+        raw.textContent = err.stack || err.message;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? "").replace(/'/g, "\\'");
+    }
+
+    document.getElementById("searchQuery").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runSearch();
+    });
+  </script>
+</body>
+</html>

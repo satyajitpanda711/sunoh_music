@@ -1,0 +1,53 @@
+import express from "express";
+import cors from "cors";
+import mongoose from "mongoose";
+import musicRouter from "./routes/music.routes.js";
+import dataRouter from "./routes/data.routes.js";
+import authRouter from "./routes/auth.routes.js";
+import lyricsRouter from "./routes/lyrics.routes.js";
+import { getSystemHealth } from "./services/maintenance.js";
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+
+app.use("/auth", authRouter);
+app.use("/music", musicRouter);
+app.use("/data", dataRouter);
+app.use("/lyrics", lyricsRouter);
+
+app.get("/", (_req, res) => {
+  res.json({
+    message: "Sunoh API is running 🎵",
+  });
+});
+
+app.get("/health", async (_req, res) => {
+  try {
+    const health = await getSystemHealth();
+    res.json(health);
+  } catch (err) {
+    res.status(500).json({ status: "error", error: String(err) });
+  }
+});
+
+const PORT = Number(process.env.PORT) || 5000;
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/sunoh_db";
+
+async function startServer() {
+  try {
+    await mongoose.connect(MONGO_URI);
+    console.log("Connected to MongoDB");
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Sunoh server running on http://0.0.0.0:${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start Sunoh server:", error);
+    process.exit(1);
+  }
+}
+
+startServer();

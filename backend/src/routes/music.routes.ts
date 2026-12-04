@@ -1,0 +1,46 @@
+import { Router } from "express";
+import {
+  getDependencyStatus,
+  getForYouFeed,
+  getIndiaTop10,
+  getLikedSongs,
+  getMusicArtwork,
+  getMusicColor,
+  getPlayHistory,
+  getPlaylistDetails,
+  getRecentMusic,
+  getYtmSearchSuggestions,
+  playMusicProxy,
+  recordPlayHistoryEvent,
+  recordRecentPlaylist,
+  searchMusic,
+  searchYtmMusic,
+  streamMusic,
+  toggleLikedSong,
+  updatePlayHistoryProgress,
+} from "../controllers/music.controller.js";
+import { optionalAuth, requireAuth } from "../middleware/auth.middleware.js";
+
+const router = Router();
+
+router.get("/search", searchMusic);
+router.get("/ytm/suggestions", getYtmSearchSuggestions);
+router.get("/ytm/search", searchYtmMusic);
+router.get("/stream/:videoId", streamMusic);
+router.get("/play/:videoId", playMusicProxy);
+router.get("/color/:videoId", getMusicColor);
+router.get("/artwork/:videoId", getMusicArtwork);
+router.get("/top-india", optionalAuth, getIndiaTop10);
+router.get("/charts", optionalAuth, getIndiaTop10);
+router.get("/playlist/:id", getPlaylistDetails);
+router.post("/playlists/recent", requireAuth, recordRecentPlaylist);
+router.get("/for-you", optionalAuth, getForYouFeed);
+router.get("/likes", requireAuth, getLikedSongs);
+router.post("/likes", requireAuth, toggleLikedSong);
+router.get("/recent", optionalAuth, getRecentMusic);
+router.get("/history", optionalAuth, getPlayHistory);
+router.post("/history", optionalAuth, recordPlayHistoryEvent);
+router.patch("/history/:id", optionalAuth, updatePlayHistoryProgress);
+router.get("/maintenance/deps", getDependencyStatus);
+
+export default router;
