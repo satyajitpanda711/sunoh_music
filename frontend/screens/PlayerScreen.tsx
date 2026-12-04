@@ -1,0 +1,677 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import {
+  View,
+  Text,
+  Image,
+  Pressable,
+  ScrollView,
+  Dimensions,
+  LayoutChangeEvent,
+} from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import {
+  ChevronLeft,
+  MoreHorizontal,
+  Heart,
+  Shuffle,
+  SkipBack,
+  Play,
+  Pause,
+  SkipForward,
+  Repeat,
+} from "lucide-react-native";
+import { useNavigation } from "@react-navigation/native";
+import { usePlayerStore } from "../store/player-store";
+import { getThumbnailColor, toggleLikeSong } from "../util/services/music-api";
+import { playQueueSong } from "../util/play-track";
+import { PlayerLyricsSection } from "../components/PlayerLyricsSection";
+
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
+
+const FALLBACK_COVER =
+  "https://upload.wikimedia.org/wikipedia/en/2/2b/BTS_-_Arirang_%28cover%29.png";
+const DEFAULT_BG = "#5A6B2C";
+
+function formatTime(seconds: number): string {
+  if (!seconds || isNaN(seconds)) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+/**
+ * Ensures extracted background color has enough contrast for white text/icons.
+ */
+function ensureReadableBg(hex: string): string {
+  const clean = hex.replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return DEFAULT_BG;
+
+  let r = parseInt(clean.slice(0, 2), 16);
+  let g = parseInt(clean.slice(2, 4), 16);
+  let b = parseInt(clean.slice(4, 6), 16);
+
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (luminance > 0.6) {
+    const factor = 0.58 / luminance;
+    r = Math.round(r * factor);
+    g = Math.round(g * factor);
+    b = Math.round(b * factor);
+  } else if (luminance < 0.1) {
+    r = Math.min(255, r + 24);
+    g = Math.min(255, g + 24);
+    b = Math.min(255, b + 24);
+  }
+
+  return (
+    "#" +
+    [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")
+  );
+}
+
+async function extractCoverColor(uri: string, key: string): Promise<string> {
+  const backendColor = await getThumbnailColor(key, uri);
+  return backendColor ?? DEFAULT_BG;
+}
+
+function PillSeekBar() {
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const duration = usePlayerStore((s) => s.duration);
+  const player = usePlayerStore((s) => s.player);
+  const setCurrentTime = usePlayerStore((s) => s.setCurrentTime);
+
+  const barWidthSV = useSharedValue(0);
+  const progressSV = useSharedValue(0);
+  const isScrubbingSV = useSharedValue(false);
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
+
+  const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+  useEffect(() => {
+    if (!isScrubbingSV.value) {
+      progressSV.value = withTiming(progress, {
+        duration: 220,
+        easing: Easing.linear,
+      });
+    }
+  }, [progress, isScrubbingSV, progressSV]);
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    barWidthSV.value = e.nativeEvent.layout.width;
+  };
+
+  const updateScrubPreview = useCallback(
+    (ratio: number) => {
+      if (!duration) return;
+      setScrubTime(ratio * duration);
+    },
+    [duration]
+  );
+
+  const commitSeek = useCallback(
+    (ratio: number) => {
+      setScrubTime(null);
+      if (!duration || !player) return;
+      const target = ratio * duration;
+      player.seekTo(target);
+      setCurrentTime(target);
+    },
+    [duration, player, setCurrentTime]
+  );
+
+  const pan = Gesture.Pan()
+    .activeOffsetX([-4, 4])
+    .onBegin((e) => {
+      isScrubbingSV.value = true;
+      if (barWidthSV.value > 0) {
+        const ratio = Math.min(1, Math.max(0, e.x / barWidthSV.value));
+        progressSV.value = ratio;
+        runOnJS(updateScrubPreview)(ratio);
+      }
+    })
+    .onUpdate((e) => {
+      if (barWidthSV.value > 0) {
+        const ratio = Math.min(1, Math.max(0, e.x / barWidthSV.value));
+        progressSV.value = ratio;
+        runOnJS(updateScrubPreview)(ratio);
+      }
+    })
+    .onFinalize(() => {
+      isScrubbingSV.value = false;
+      runOnJS(commitSeek)(progressSV.value);
+    });
+
+  const tap = Gesture.Tap().onEnd((e) => {
+    if (barWidthSV.value > 0) {
+      const ratio = Math.min(1, Math.max(0, e.x / barWidthSV.value));
+      progressSV.value = withTiming(ratio, { duration: 120 });
+      runOnJS(commitSeek)(ratio);
+    }
+  });
+
+  const gesture = Gesture.Race(pan, tap);
+
+  const fillStyle = useAnimatedStyle(() => {
+    const minPillWidth = 68;
+    const widthPx =
+      barWidthSV.value > 0
+        ? Math.max(minPillWidth, barWidthSV.value * progressSV.value)
+        : minPillWidth;
+    return {
+      width: widthPx,
+    };
+  });
+
+  const displayedTime = scrubTime !== null ? scrubTime : currentTime;
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        onLayout={onLayout}
+        style={{
+          height: 50,
+          borderRadius: 25,
+          borderWidth: 1,
+          borderColor: "rgba(255,255,255,0.42)",
+          backgroundColor: "rgba(255,255,255,0.08)",
+          justifyContent: "center",
+          overflow: "hidden",
+          marginTop: 20,
+        }}
+      >
+        {/* Background dots */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            flexDirection: "row",
+            justifyContent: "space-evenly",
+            alignItems: "center",
+            paddingHorizontal: 76,
+          }}
+        >
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <View
+              key={idx}
+              style={{
+                width: 3,
+                height: 3,
+                borderRadius: 1.5,
+                backgroundColor: "rgba(255,255,255,0.45)",
+              }}
+            />
+          ))}
+        </View>
+
+        {/* Filled progress capsule */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              left: 0,
+              top: 0,
+              bottom: 0,
+              borderRadius: 25,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.55)",
+              backgroundColor: "rgba(255,255,255,0.14)",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              paddingHorizontal: 14,
+            },
+            fillStyle,
+          ]}
+        >
+          <Text className="font-inter-semibold text-white text-xs">
+            {formatTime(displayedTime)}
+          </Text>
+        </Animated.View>
+
+        {/* Total duration on the right */}
+        <Text
+          pointerEvents="none"
+          style={{ position: "absolute", right: 16 }}
+          className="font-inter-medium text-white/90 text-xs"
+        >
+          {formatTime(duration)}
+        </Text>
+      </View>
+    </GestureDetector>
+  );
+}
+
+export default function PlayerScreen() {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
+  const currentSong = usePlayerStore((s) => s.currentSong);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const currentTime = usePlayerStore((s) => s.currentTime);
+  const player = usePlayerStore((s) => s.player);
+  const accentColor = usePlayerStore((s) => s.accentColor);
+  const likedVideoIds = usePlayerStore((s) => s.likedVideoIds);
+  const shuffleEnabled = usePlayerStore((s) => s.shuffleEnabled);
+  const repeatMode = usePlayerStore((s) => s.repeatMode);
+  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
+  const setAccentColor = usePlayerStore((s) => s.setAccentColor);
+  const setLikedVideoIds = usePlayerStore((s) => s.setLikedVideoIds);
+  const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
+  const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
+  const stepNext = usePlayerStore((s) => s.stepNext);
+  const stepPrev = usePlayerStore((s) => s.stepPrev);
+
+  const [bgColor, setBgColor] = useState(() =>
+    currentSong ? ensureReadableBg(accentColor) : DEFAULT_BG
+  );
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const scrollPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lyricsSectionY, setLyricsSectionY] = useState(0);
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const [isInLyricsView, setIsInLyricsView] = useState(false);
+
+  const liked = Boolean(currentSong?.id && likedVideoIds.includes(currentSong.id));
+
+  const handleToggleLike = async () => {
+    if (!currentSong?.id) return;
+    // Optimistic update
+    const nextIds = liked
+      ? likedVideoIds.filter((id) => id !== currentSong.id)
+      : [...likedVideoIds, currentSong.id];
+    setLikedVideoIds(nextIds);
+
+    const res = await toggleLikeSong({
+      videoId: currentSong.id,
+      title: currentSong.title,
+      artist: currentSong.artist,
+      ...(currentSong.album ? { album: currentSong.album } : {}),
+      ...(currentSong.coverUrl ? { artworkUrl: currentSong.coverUrl } : {}),
+      color: accentColor,
+      ...(currentSong.duration ? { duration: currentSong.duration } : {}),
+    });
+    if (res?.likedVideoIds) {
+      setLikedVideoIds(res.likedVideoIds);
+    }
+  };
+
+  const coverUri = currentSong?.coverUrl || FALLBACK_COVER;
+
+  useEffect(() => {
+    if (currentSong && accentColor) {
+      setBgColor(ensureReadableBg(accentColor));
+    }
+  }, [currentSong, accentColor]);
+
+  useEffect(() => {
+    if (!currentSong) {
+      setBgColor(DEFAULT_BG);
+      return;
+    }
+    let active = true;
+    extractCoverColor(coverUri, currentSong.id).then((extracted) => {
+      if (!active || !extracted) return;
+      const safeColor = ensureReadableBg(extracted);
+      setBgColor(safeColor);
+      setAccentColor(safeColor);
+    });
+    return () => {
+      active = false;
+    };
+  }, [coverUri, currentSong?.id, setAccentColor]);
+
+  const togglePlay = () => {
+    if (!currentSong || !player) return;
+    if (isPlaying) {
+      player.pause();
+      setIsPlaying(false);
+    } else {
+      player.play();
+      setIsPlaying(true);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: bgColor }}>
+      <ScrollView
+        ref={scrollViewRef}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          const inLyrics = lyricsSectionY > 0 && y >= lyricsSectionY - 220;
+          if (inLyrics !== isInLyricsView) {
+            setIsInLyricsView(inLyrics);
+          }
+        }}
+        onScrollBeginDrag={() => {
+          if (scrollPauseTimerRef.current) {
+            clearTimeout(scrollPauseTimerRef.current);
+          }
+          setIsUserScrolling(true);
+        }}
+        onScrollEndDrag={() => {
+          if (scrollPauseTimerRef.current) {
+            clearTimeout(scrollPauseTimerRef.current);
+          }
+          scrollPauseTimerRef.current = setTimeout(() => {
+            setIsUserScrolling(false);
+          }, 3500);
+        }}
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, 24) + 28,
+        }}
+      >
+        <View style={{ minHeight: SCREEN_HEIGHT - 16 }}>
+          {/* Top full-bleed artwork */}
+          <View style={{ height: SCREEN_HEIGHT * 0.62, width: "100%" }}>
+        <Image
+          source={{ uri: coverUri }}
+          style={{ width: "100%", height: "100%" }}
+          resizeMode="cover"
+        />
+
+        {/* Smooth gradient fade into extracted album art color */}
+        <LinearGradient
+          colors={["transparent", `${bgColor}B8`, bgColor]}
+          locations={[0, 0.58, 1]}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "52%",
+          }}
+        />
+
+        {/* Top floating header buttons */}
+        <View
+          style={{
+            position: "absolute",
+            top: insets.top + 10,
+            left: 20,
+            right: 20,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Pressable
+            onPress={() => navigation.goBack()}
+            accessibilityLabel="Back"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.45)",
+              backgroundColor: "rgba(255,255,255,0.14)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ChevronLeft size={22} color="#ffffff" />
+          </Pressable>
+
+          <Pressable
+            accessibilityLabel="More options"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.45)",
+              backgroundColor: "rgba(255,255,255,0.14)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <MoreHorizontal size={22} color="#ffffff" />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Bottom player info & controls overlapping the gradient */}
+      <View
+        style={{
+          flex: 1,
+          marginTop: -96,
+          paddingHorizontal: 22,
+          paddingBottom: Math.max(insets.bottom, 20) + 12,
+          justifyContent: "flex-end",
+        }}
+      >
+        {/* Small thumbnail + Heart row */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+          }}
+        >
+          <Image
+            source={{ uri: coverUri }}
+            style={{
+              width: 68,
+              height: 68,
+              borderRadius: 14,
+              borderWidth: 1.5,
+              borderColor: "rgba(255,255,255,0.5)",
+            }}
+          />
+
+          <Pressable
+            onPress={() => void handleToggleLike()}
+            accessibilityLabel="Favorite"
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.45)",
+              backgroundColor: liked
+                ? "rgba(255,255,255,0.22)"
+                : "rgba(255,255,255,0.08)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Heart
+              size={19}
+              color="#ffffff"
+              fill={liked ? "#ffffff" : "transparent"}
+            />
+          </Pressable>
+        </View>
+
+        {/* Title & Artist */}
+        <Text
+          className="font-inter-bold text-white"
+          style={{ fontSize: 28, marginTop: 14, letterSpacing: -0.4 }}
+          numberOfLines={1}
+        >
+          {currentSong?.title || "Song Not Playing"}
+        </Text>
+        <Text
+          className="font-inter text-white/85"
+          style={{ fontSize: 15, marginTop: 4 }}
+          numberOfLines={1}
+        >
+          {currentSong?.artist || "-"}
+        </Text>
+
+        {/* Interactive Pill Seek Bar */}
+        <PillSeekBar />
+
+        {/* Transport Controls */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 22,
+          }}
+        >
+          <Pressable
+            onPress={toggleShuffle}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.4)",
+              backgroundColor: shuffleEnabled
+                ? "rgba(255,255,255,0.25)"
+                : "rgba(255,255,255,0.06)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Shuffle size={19} color="#ffffff" />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              if (currentTime > 3 && player) {
+                player.seekTo(0);
+                return;
+              }
+              const prevSong = stepPrev();
+              if (prevSong) {
+                void playQueueSong(prevSong, "playlist");
+              } else if (player) {
+                player.seekTo(0);
+              }
+            }}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.4)",
+              backgroundColor: "rgba(255,255,255,0.06)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <SkipBack size={20} color="#ffffff" fill="#ffffff" />
+          </Pressable>
+
+          <Pressable
+            onPress={togglePlay}
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              backgroundColor: "#ffffff",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: currentSong ? 1 : 0.6,
+            }}
+          >
+            {isPlaying ? (
+              <Pause size={24} color="#111111" fill="#111111" />
+            ) : (
+              <Play size={24} color="#111111" fill="#111111" />
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              const nextSong = stepNext();
+              if (nextSong) {
+                void playQueueSong(nextSong, "playlist");
+              }
+            }}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.4)",
+              backgroundColor: "rgba(255,255,255,0.06)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <SkipForward size={20} color="#ffffff" fill="#ffffff" />
+          </Pressable>
+
+          <Pressable
+            onPress={toggleRepeat}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.4)",
+              backgroundColor:
+                repeatMode === "all"
+                  ? "rgba(255,255,255,0.25)"
+                  : "rgba(255,255,255,0.06)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Repeat size={19} color="#ffffff" />
+          </Pressable>
+        </View>
+
+          <Pressable
+            onPress={() => {
+              if (lyricsSectionY > 0) {
+                scrollViewRef.current?.scrollTo({
+                  y: lyricsSectionY - 24,
+                  animated: true,
+                });
+              }
+            }}
+            style={{
+              alignSelf: "center",
+              marginTop: 18,
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: "rgba(255,255,255,0.1)",
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.16)",
+            }}
+          >
+            <Text className="font-inter-medium text-white/80 text-xs">
+              Scroll for Lyrics ↓
+            </Text>
+          </Pressable>
+      </View>
+        </View>
+
+        {/* Vertically Connected Synced Lyrics Section */}
+        <View
+          onLayout={(e) => setLyricsSectionY(e.nativeEvent.layout.y)}
+        >
+          <PlayerLyricsSection
+            scrollViewRef={scrollViewRef}
+            sectionTopY={lyricsSectionY}
+            isUserScrolling={isUserScrolling}
+            isInLyricsView={isInLyricsView}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
