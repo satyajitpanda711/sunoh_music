@@ -28,8 +28,10 @@ import {
   getYtmPlaylist,
   getYtmSuggestions,
   searchYtm,
+  testYtmAudioStream,
   type YtmSearchType,
   type YtmSongResult,
+  type YtmStreamTestClient,
 } from "../services/ytmusic.js";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware.js";
 
@@ -119,6 +121,119 @@ export async function streamMusic(req: Request, res: Response) {
   } catch (error) {
     console.error(`[STREAM ERROR] ${trackLabel}:`, error);
     return res.status(502).json({ error: "Failed to stream" });
+  }
+}
+
+const ytmTestStreamCache = new Map<
+  string,
+  { audioUrl: string; contentLength: number | null; mimeType: string; expiresAt: number }
+>();
+
+export async function testYtmStream(req: Request, res: Response) {
+  const videoId = String(req.params.videoId ?? "").trim();
+  if (!isValidVideoId(videoId)) {
+    return res.status(400).json({ error: "Valid YouTube video ID is required" });
+  }
+
+  const rawClient =
+    typeof req.query.client === "string"
+      ? req.query.client.trim().toUpperCase()
+      : "";
+  const allowedClients: YtmStreamTestClient[] = [
+    "VISIONOS",
+    "ANDROID_VR",
+    "IOS",
+    "ANDROID",
+    "WEB",
+  ];
+  const preferredClient = allowedClients.includes(
+    rawClient as YtmStreamTestClient
+  )
+    ? (rawClient as YtmStreamTestClient)
+    : undefined;
+
+  try {
+    const result = await testYtmAudioStream(videoId, preferredClient);
+    if (result.audioUrl) {
+      ytmTestStreamCache.set(videoId, {
+        audioUrl: result.audioUrl,
+        contentLength: result.contentLength,
+        mimeType: result.mimeType?.split(";")[0]?.trim() || "audio/mp4",
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+    }
+    return res.status(result.audioUrl ? 200 : 502).json(result);
+  } catch (error) {
+    console.error(`[YTM STREAM TEST ERROR] ${videoId}:`, error);
+    return res.status(500).json({
+      error:
+        error instanceof Error ? error.message : "Failed to test YTM stream",
+    });
+  }
+}
+
+/**
+ * True progressive streaming proxy using pure youtubei.js / InnerTube (no yt-dlp).
+ * Caps upstream Range requests to 512 KB so IOS URLs return 206 instead of 403,
+ * and serves 206 Partial Content to browser <audio> / expo-audio immediately.
+ */
+export async function playYtmStreamTest(req: Request, res: Response) {
+  const videoId = String(req.params.videoId ?? "").trim();
+  if (!isValidVideoId(videoId)) {
+    return res.status(400).json({ error: "Valid YouTube video ID is required" });
+  }
+
+  try {
+    let cached = ytmTestStreamCache.get(videoId);
+    if (!cached || cached.expiresAt <= Date.now()) {
+      const resolved = await testYtmAudioStream(videoId);
+      if (!resolved.audioUrl) {
+        return res.status(502).json({ error: "No YTM stream available" });
+      }
+      cached = {
+        audioUrl: resolved.audioUrl,
+        contentLength: resolved.contentLength,
+        mimeType: resolved.mimeType?.split(";")[0]?.trim() || "audio/mp4",
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      };
+      ytmTestStreamCache.set(videoId, cached);
+    }
+
+    const CHUNK_SIZE = 512 * 1024;
+    const rangeHeader = typeof req.headers.range === "string" ? req.headers.range : "";
+    const match = rangeHeader.match(/bytes=(\d+)-(\d*)/);
+    const start = match ? Number(match[1]) : 0;
+    const requestedEnd = match && match[2] ? Number(match[2]) : start + CHUNK_SIZE - 1;
+    const clampedEnd = Math.min(requestedEnd, start + CHUNK_SIZE - 1);
+    const maxEnd =
+      cached.contentLength && cached.contentLength > 0
+        ? Math.min(clampedEnd, cached.contentLength - 1)
+        : clampedEnd;
+
+    const upstream = await fetch(cached.audioUrl, {
+      headers: { Range: `bytes=${start}-${maxEnd}` },
+    });
+
+    if (upstream.status !== 206 && upstream.status !== 200) {
+      ytmTestStreamCache.delete(videoId);
+      return res.status(502).json({ error: `Upstream HTTP ${upstream.status}` });
+    }
+
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    const contentRange = upstream.headers.get("content-range");
+    const totalFromHeader = contentRange ? Number(contentRange.split("/")[1]) : null;
+    const totalBytes = totalFromHeader || cached.contentLength || start + buf.length;
+    const actualEnd = start + buf.length - 1;
+
+    res.status(206);
+    res.setHeader("Content-Type", cached.mimeType);
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Content-Length", String(buf.length));
+    res.setHeader("Content-Range", `bytes ${start}-${actualEnd}/${totalBytes}`);
+    return res.send(buf);
+  } catch (error) {
+    console.error(`[YTM PLAY TEST ERROR] ${videoId}:`, error);
+    return res.status(500).json({ error: "Failed to stream YTM test audio" });
   }
 }
 

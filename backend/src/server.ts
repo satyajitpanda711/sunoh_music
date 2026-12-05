@@ -12,6 +12,18 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.use((req, res, next) => {
+  const startedAt = Date.now();
+  console.log(`[ROUTE HIT ->] ${req.method} ${req.originalUrl}`);
+  res.on("finish", () => {
+    const ms = Date.now() - startedAt;
+    console.log(
+      `[ROUTE HIT <-] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms}ms)`
+    );
+  });
+  next();
+});
+
 
 app.use("/auth", authRouter);
 app.use("/music", musicRouter);

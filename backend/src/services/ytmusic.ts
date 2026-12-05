@@ -493,3 +493,280 @@ export async function getYtmAudioStream(videoId: string): Promise<string> {
 
   return "";
 }
+
+export type YtmStreamTestClient = "VISIONOS" | "ANDROID_VR" | "IOS" | "ANDROID" | "WEB";
+
+export interface YtmStreamAttempt {
+  client: YtmStreamTestClient;
+  ok: boolean;
+  itag?: number;
+  mimeType?: string;
+  bitrate?: number;
+  contentLength?: number;
+  audioUrl?: string;
+  urlClientParam?: string | null;
+  httpProbe?: {
+    openGetStatus: number | null;
+    range0Status: number | null;
+    chunkStatus: number | null;
+  };
+  error?: string;
+  elapsedMs: number;
+}
+
+export interface YtmStreamTestResult {
+  videoId: string;
+  resolvedClient: YtmStreamTestClient | null;
+  audioUrl: string | null;
+  mimeType: string | null;
+  itag: number | null;
+  bitrate: number | null;
+  contentLength: number | null;
+  httpProbe: {
+    openGetStatus: number | null;
+    range0Status: number | null;
+    chunkStatus: number | null;
+  } | null;
+  elapsedMs: number;
+  attempts: YtmStreamAttempt[];
+}
+
+const DIRECT_CLIENTS: Record<
+  "VISIONOS" | "ANDROID_VR",
+  { clientName: string; clientVersion: string; userAgent: string; osName: string; osVersion: string }
+> = {
+  VISIONOS: {
+    clientName: "VISIONOS",
+    clientVersion: "0.1",
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    osName: "visionOS",
+    osVersion: "1.0",
+  },
+  ANDROID_VR: {
+    clientName: "ANDROID_VR",
+    clientVersion: "1.60.19",
+    userAgent: "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+    osName: "Android",
+    osVersion: "12L",
+  },
+};
+
+async function tryDirectInnerTube(
+  videoId: string,
+  client: "VISIONOS" | "ANDROID_VR"
+): Promise<YtmStreamAttempt> {
+  const t0 = Date.now();
+  const cfg = DIRECT_CLIENTS[client];
+  try {
+    const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": cfg.userAgent,
+      },
+      body: JSON.stringify({
+        videoId,
+        context: {
+          client: {
+            clientName: cfg.clientName,
+            clientVersion: cfg.clientVersion,
+            osName: cfg.osName,
+            osVersion: cfg.osVersion,
+            hl: "en",
+            gl: "US",
+          },
+        },
+        contentCheckOk: true,
+        racyCheckOk: true,
+      }),
+    });
+    const data = (await res.json()) as {
+      playabilityStatus?: { status?: string; reason?: string };
+      streamingData?: {
+        adaptiveFormats?: Array<{
+          itag?: number;
+          url?: string;
+          mimeType?: string;
+          bitrate?: number;
+          contentLength?: string;
+        }>;
+      };
+    };
+    const formats = (data.streamingData?.adaptiveFormats ?? []).filter(
+      (f) => f.url && f.mimeType?.startsWith("audio/")
+    );
+    formats.sort((a, b) => {
+      if (a.itag === 140) return -1;
+      if (b.itag === 140) return 1;
+      return (b.bitrate ?? 0) - (a.bitrate ?? 0);
+    });
+    const best = formats[0];
+    if (!best?.url) {
+      return {
+        client,
+        ok: false,
+        error: data.playabilityStatus?.reason || data.playabilityStatus?.status || "No audio format URL returned",
+        elapsedMs: Date.now() - t0,
+      };
+    }
+    const urlClientParam = (() => {
+      try { return new URL(best.url).searchParams.get("c"); } catch { return null; }
+    })();
+    const clen = best.contentLength ? Number(best.contentLength) : undefined;
+    const httpProbe = await probeStreamUrl(best.url);
+    return {
+      client,
+      ok: true,
+      ...(best.itag !== undefined ? { itag: best.itag } : {}),
+      ...(best.mimeType ? { mimeType: best.mimeType } : {}),
+      ...(best.bitrate !== undefined ? { bitrate: best.bitrate } : {}),
+      ...(clen && Number.isFinite(clen) ? { contentLength: clen } : {}),
+      audioUrl: best.url,
+      urlClientParam,
+      httpProbe,
+      elapsedMs: Date.now() - t0,
+    };
+  } catch (err) {
+    return {
+      client,
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      elapsedMs: Date.now() - t0,
+    };
+  }
+}
+
+async function probeStreamUrl(url: string): Promise<{
+  openGetStatus: number | null;
+  range0Status: number | null;
+  chunkStatus: number | null;
+}> {
+  const probeOne = async (headers?: Record<string, string>) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(url, {
+        ...(headers ? { headers } : {}),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      void res.body?.cancel();
+      return res.status;
+    } catch {
+      return null;
+    }
+  };
+
+  const [openGetStatus, range0Status, chunkStatus] = await Promise.all([
+    probeOne(),
+    probeOne({ Range: "bytes=0-" }),
+    probeOne({ Range: "bytes=0-65535" }),
+  ]);
+
+  return { openGetStatus, range0Status, chunkStatus };
+}
+
+/**
+ * Diagnostic stream resolver using youtubei.js / InnerTube without yt-dlp.
+ * Tests VISIONOS / ANDROID_VR / IOS / ANDROID / WEB clients and probes for 200/206/403.
+ */
+export async function testYtmAudioStream(
+  videoId: string,
+  preferredClient?: YtmStreamTestClient
+): Promise<YtmStreamTestResult> {
+  const cleanId = videoId.trim();
+  const startedAt = Date.now();
+  const yt = await getPlayerClient();
+  const clients: YtmStreamTestClient[] = preferredClient
+    ? [preferredClient]
+    : ["VISIONOS", "ANDROID_VR", "IOS", "ANDROID", "WEB"];
+
+  const attempts: YtmStreamAttempt[] = [];
+  let winner: YtmStreamAttempt | null = null;
+
+  for (const client of clients) {
+    if (client === "VISIONOS" || client === "ANDROID_VR") {
+      const attempt = await tryDirectInnerTube(cleanId, client);
+      attempts.push(attempt);
+      if (attempt.ok && !winner) {
+        winner = attempt;
+      }
+      continue;
+    }
+
+    const t0 = Date.now();
+    try {
+      const info = await yt.getBasicInfo(cleanId, { client });
+      const format = info.chooseFormat({
+        type: "audio",
+        quality: "best",
+      });
+      const url = format?.url
+        ? format.url
+        : format
+          ? await format.decipher(yt.session.player)
+          : "";
+
+      if (url && url.startsWith("http")) {
+        let urlClientParam: string | null = null;
+        let clen: number | undefined = format?.content_length
+          ? Number(format.content_length)
+          : undefined;
+        try {
+          const parsed = new URL(url);
+          urlClientParam = parsed.searchParams.get("c");
+          if (!clen) {
+            const clenParam = parsed.searchParams.get("clen");
+            if (clenParam) clen = Number(clenParam);
+          }
+        } catch {
+          // ignore invalid URL parse
+        }
+        const httpProbe = await probeStreamUrl(url);
+        const attempt: YtmStreamAttempt = {
+          client,
+          ok: true,
+          itag: format?.itag,
+          mimeType: format?.mime_type,
+          bitrate: format?.bitrate,
+          ...(clen && Number.isFinite(clen) ? { contentLength: clen } : {}),
+          audioUrl: url,
+          urlClientParam,
+          httpProbe,
+          elapsedMs: Date.now() - t0,
+        };
+        attempts.push(attempt);
+        if (!winner) {
+          winner = attempt;
+        }
+      } else {
+        attempts.push({
+          client,
+          ok: false,
+          error: "No audio format URL returned",
+          elapsedMs: Date.now() - t0,
+        });
+      }
+    } catch (err) {
+      attempts.push({
+        client,
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        elapsedMs: Date.now() - t0,
+      });
+    }
+  }
+
+  return {
+    videoId: cleanId,
+    resolvedClient: winner?.client ?? null,
+    audioUrl: winner?.audioUrl ?? null,
+    mimeType: winner?.mimeType ?? null,
+    itag: winner?.itag ?? null,
+    bitrate: winner?.bitrate ?? null,
+    contentLength: winner?.contentLength ?? null,
+    httpProbe: winner?.httpProbe ?? null,
+    elapsedMs: Date.now() - startedAt,
+    attempts,
+  };
+}

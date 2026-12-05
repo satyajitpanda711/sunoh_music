@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunoh API Documentation &amp; Live Tester</title>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --surface: #151822;
+      --surface-2: #1c202e;
+      --border: #2a3042;
+      --text: #eef1f8;
+      --muted: #939bb3;
+      --accent: #7c5cff;
+      --accent-hover: #6a46ff;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static !important; height: auto !important; border-right: none !important; border-bottom: 1px solid var(--border); }
+    }
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+    }
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0 0 2px;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .nav-group {
+      margin-top: 14px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 0 8px 6px;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-family: var(--mono);
+    }
+    .nav-link:hover { background: var(--surface-2); }
+    main {
+      padding: 22px 28px 80px;
+      max-width: 1140px;
+      width: 100%;
+    }
+    .topbar {
+      background: rgba(21, 24, 34, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 22px;
+      position: sticky;
+      top: 10px;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+    }
+    .field-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 230px;
+    }
+    .field-inline label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+    textarea {
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      min-height: 92px;
+      resize: vertical;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover { border-color: var(--accent); }
+    button.copy-ok {
+      border-color: var(--green);
+      color: var(--green);
+    }
+    .method {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      min-width: 48px;
+      text-align: center;
+    }
+    .GET { background: rgba(56, 189, 248, 0.16); color: var(--blue); }
+    .POST { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .PUT, .PATCH { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .DELETE { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+    .section-title {
+      margin: 28px 0 12px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card.highlight {
+      border-color: rgba(124, 92, 255, 0.7);
+      box-shadow: 0 0 0 1px rgba(124, 92, 255, 0.22);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .card-path {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    .auth-tag {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--amber);
+      font-weight: 600;
+    }
+    .desc {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .param-box label {
+      display: block;
+      font-size: 0.73rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-family: var(--mono);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .status-bar {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.72rem;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .pill.err { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+    .pill.wait { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .pill.idle { background: rgba(147, 155, 179, 0.16); color: var(--muted); }
+    pre {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 10px 0 0;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      max-height: 300px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    audio {
+      width: 100%;
+      margin-top: 10px;
+      height: 36px;
+    }
+    .probe-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">Sunoh API Docs</div>
+      <div class="brand-sub">Interactive reference &amp; live tester</div>
+      <input id="navFilter" type="text" placeholder="Filter endpoints..." oninput="filterEndpoints()" style="margin-bottom:8px;" />
+      <div id="sidebarNav"></div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div class="field-inline">
+          <label for="baseUrl">Base URL</label>
+          <input id="baseUrl" type="text" value="http://localhost:5000" />
+        </div>
+        <button class="secondary" onclick="setPreset('http://localhost:5000')">Local</button>
+        <button class="secondary" onclick="setPreset('http://192.168.68.112:5000')">LAN</button>
+        <button class="secondary" onclick="setPreset('https://sunoh-music.onrender.com')">Render</button>
+        <div class="field-inline">
+          <label for="authToken">Bearer Token</label>
+          <input id="authToken" type="text" placeholder="Auto-filled on /auth/login or /auth/register" />
+        </div>
+        <button class="secondary" id="copyLastBtn" onclick="copyLastReport()">Copy Last Report</button>
+      </div>
+
+      <div id="endpointsRoot"></div>
+    </main>
+  </div>
+
+  <script>
+    const ENDPOINTS = [
+      {
+        group: "YTM Stream Testing (Dedicated)",
+        items: [
+          {
+            id: "ytm-stream-test",
+            method: "GET",
+            path: "/music/ytm/stream-test/:videoId",
+            highlight: true,
+            audioField: "audioUrl",
+            probeField: "httpProbe",
+            desc: "Dedicated youtubei.js / InnerTube stream diagnostic endpoint (no yt-dlp). Tests VISIONOS / ANDROID_VR / IOS / ANDROID / WEB and probes openGET, Range bytes=0-, and 64KB chunk.",
+            params: [
+              { name: "videoId", in: "path", value: "YGB5Xb66Jc0", placeholder: "YouTube videoId" },
+              { name: "client", in: "query", value: "", placeholder: "Optional: VISIONOS | ANDROID_VR | IOS | ANDROID | WEB" }
+            ]
+          },
+          {
+            id: "ytm-play-test",
+            method: "GET",
+            path: "/music/ytm/play-test/:videoId",
+            highlight: true,
+            isBinaryAudio: true,
+            desc: "True progressive streaming proxy using pure youtubei.js / InnerTube (no yt-dlp). Fetches 512 KB Range chunks on the fly and streams 206 Partial Content to <audio> / expo-audio.",
+            params: [{ name: "videoId", in: "path", value: "YGB5Xb66Jc0" }]
+          },
+          {
+            id: "music-stream",
+            method: "GET",
+            path: "/music/stream/:videoId",
+            audioField: "audioUrl",
+            desc: "Primary production stream endpoint (Mongo cache -> yt-dlp -> youtubei.js fallback).",
+            params: [{ name: "videoId", in: "path", value: "YGB5Xb66Jc0" }]
+          },
+          {
+            id: "music-play",
+            method: "GET",
+            path: "/music/play/:videoId",
+            isBinaryAudio: true,
+            desc: "Backend HTTP audio proxy with Range seeking and automatic 403 URL refresh.",
+            params: [{ name: "videoId", in: "path", value: "YGB5Xb66Jc0" }]
+          }
+        ]
+      },
+      {
+        group: "System & Health",
+        items: [
+          { id: "root", method: "GET", path: "/", desc: "API liveness ping.", params: [] },
+          { id: "health", method: "GET", path: "/health", desc: "System health (MongoDB, yt-dlp, youtubei.js).", params: [] },
+          { id: "deps", method: "GET", path: "/music/maintenance/deps", desc: "Check yt-dlp & youtubei.js versions.", params: [] }
+        ]
+      },
+      {
+        group: "Authentication",
+        items: [
+          {
+            id: "auth-register",
+            method: "POST",
+            path: "/auth/register",
+            capturesToken: true,
+            desc: "Register a new user and return JWT token + user profile.",
+            body: JSON.stringify({
+              username: "testuser",
+              email: "test@example.com",
+              password: "password123",
+              displayName: "Test User",
+              country: "IN",
+              preferredGenres: ["Indie", "Bollywood"],
+              preferredArtists: ["Arijit Singh"],
+              preferredVibes: ["Chill"]
+            }, null, 2)
+          },
+          {
+            id: "auth-login",
+            method: "POST",
+            path: "/auth/login",
+            capturesToken: true,
+            desc: "Sign in with username/email + password. Automatically saves Bearer token above.",
+            body: JSON.stringify({ identifier: "testuser", password: "password123" }, null, 2)
+          },
+          { id: "auth-me", method: "GET", path: "/auth/me", auth: true, desc: "Get current authenticated user profile.", params: [] },
+          {
+            id: "auth-prefs",
+            method: "PUT",
+            path: "/auth/preferences",
+            auth: true,
+            desc: "Update user taste preferences, displayName, or country.",
+            body: JSON.stringify({
+              preferredGenres: ["Indie", "Lo-Fi"],
+              preferredArtists: ["Arijit Singh", "Prateek Kuhad"],
+              preferredVibes: ["Late Night"],
+              country: "IN"
+            }, null, 2)
+          }
+        ]
+      },
+      {
+        group: "Music Discovery & Search",
+        items: [
+          { id: "music-search", method: "GET", path: "/music/search", desc: "yt-dlp flat search.", params: [{ name: "q", in: "query", value: "Kesariya" }] },
+          { id: "ytm-suggestions", method: "GET", path: "/music/ytm/suggestions", desc: "YTM autocomplete suggestions.", params: [{ name: "q", in: "query", value: "arijit" }] },
+          {
+            id: "ytm-search",
+            method: "GET",
+            path: "/music/ytm/search",
+            desc: "Structured YouTube Music search (songs, artists, albums, playlists, or all).",
+            params: [
+              { name: "q", in: "query", value: "Naina Saavan" },
+              { name: "type", in: "query", value: "all" }
+            ]
+          },
+          { id: "music-charts", method: "GET", path: "/music/charts", desc: "Regional top 10 chart tracks.", params: [{ name: "country", in: "query", value: "IN" }] },
+          {
+            id: "music-for-you",
+            method: "GET",
+            path: "/music/for-you",
+            desc: "Personalized Home feed (pickedForYou, dynamicSections, beyondYourTaste).",
+            params: [
+              { name: "excludeVideoId", in: "query", value: "" },
+              { name: "refresh", in: "query", value: "false" }
+            ]
+          },
+          { id: "music-playlist", method: "GET", path: "/music/playlist/:id", desc: "Fetch playlist/album details and tracks.", params: [{ name: "id", in: "path", value: "RDCLAK5uy_n9Fbdw7e6ap-98_A-8JYBmPv64v-Uaq1g" }] },
+          {
+            id: "music-recent-pl",
+            method: "POST",
+            path: "/music/playlists/recent",
+            auth: true,
+            desc: "Record recently opened playlist.",
+            body: JSON.stringify({ playlistId: "PL123", title: "My Mix", subtitle: "Playlist", thumbnail: "" }, null, 2)
+          }
+        ]
+      },
+      {
+        group: "Metadata, Likes & History",
+        items: [
+          {
+            id: "music-artwork",
+            method: "GET",
+            path: "/music/artwork/:videoId",
+            desc: "Resolve clean title, artist, album, and artwork URL.",
+            params: [
+              { name: "videoId", in: "path", value: "YGB5Xb66Jc0" },
+              { name: "title", in: "query", value: "Naina Saavan" },
+              { name: "artist", in: "query", value: "" }
+            ]
+          },
+          { id: "music-color", method: "GET", path: "/music/color/:videoId", desc: "Extract dominant accent hex color for a track.", params: [{ name: "videoId", in: "path", value: "YGB5Xb66Jc0" }] },
+          { id: "music-likes-get", method: "GET", path: "/music/likes", auth: true, desc: "List user's liked songs.", params: [] },
+          {
+            id: "music-likes-post",
+            method: "POST",
+            path: "/music/likes",
+            auth: true,
+            desc: "Toggle like on a song.",
+            body: JSON.stringify({ videoId: "YGB5Xb66Jc0", title: "Naina Saavan", artist: "Mitraz" }, null, 2)
+          },
+          { id: "music-recent", method: "GET", path: "/music/recent", desc: "Get recently played songs & playlists.", params: [{ name: "limit", in: "query", value: "10" }] },
+          { id: "music-history-get", method: "GET", path: "/music/history", desc: "Get playback history.", params: [{ name: "limit", in: "query", value: "20" }] },
+          {
+            id: "music-history-post",
+            method: "POST",
+            path: "/music/history",
+            desc: "Record a play-start event.",
+            body: JSON.stringify({ source: "streaming", videoId: "YGB5Xb66Jc0", title: "Naina Saavan", playbackContext: "home" }, null, 2)
+          },
+          {
+            id: "music-history-patch",
+            method: "PATCH",
+            path: "/music/history/:id",
+            desc: "Update playback progress for a history entry.",
+            params: [{ name: "id", in: "path", value: "" }],
+            body: JSON.stringify({ durationPlayed: 45, completed: false }, null, 2)
+          }
+        ]
+      },
+      {
+        group: "Lyrics",
+        items: [
+          {
+            id: "lyrics-track",
+            method: "GET",
+            path: "/lyrics/track",
+            desc: "Fetch synced/plain lyrics via LRCLIB.",
+            params: [
+              { name: "title", in: "query", value: "Kesariya" },
+              { name: "artist", in: "query", value: "Arijit Singh" },
+              { name: "videoId", in: "query", value: "BddP6PYo2gs" }
+            ]
+          },
+          { id: "lyrics-saved-get", method: "GET", path: "/lyrics/saved", auth: true, desc: "List user's saved lyrics.", params: [] },
+          {
+            id: "lyrics-saved-post",
+            method: "POST",
+            path: "/lyrics/saved",
+            auth: true,
+            desc: "Save lyrics for offline viewing.",
+            body: JSON.stringify({ videoId: "BddP6PYo2gs", title: "Kesariya", artist: "Arijit Singh", plainLyrics: "Kesariya tera ishq hai piya..." }, null, 2)
+          },
+          { id: "lyrics-saved-del", method: "DELETE", path: "/lyrics/saved/:videoId", auth: true, desc: "Delete saved lyrics.", params: [{ name: "videoId", in: "path", value: "BddP6PYo2gs" }] }
+        ]
+      },
+      {
+        group: "Data & Artists",
+        items: [
+          {
+            id: "data-artists",
+            method: "GET",
+            path: "/data/artists",
+            desc: "List artists (paginated).",
+            params: [{ name: "page", in: "query", value: "1" }, { name: "limit", in: "query", value: "10" }]
+          },
+          { id: "data-artist", method: "GET", path: "/data/artist/:id", desc: "Get artist details by MongoDB ID.", params: [{ name: "id", in: "path", value: "" }] },
+          { id: "data-artist-albums", method: "GET", path: "/data/artist/:id/albums", desc: "Get artist albums (paginated).", params: [{ name: "id", in: "path", value: "" }] }
+        ]
+      }
+    ];
+
+    const stateById = {};
+    let lastTestedId = null;
+
+    function setPreset(url) {
+      document.getElementById("baseUrl").value = url;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function filterEndpoints() {
+      const q = document.getElementById("navFilter").value.trim().toLowerCase();
+      document.querySelectorAll(".card").forEach((el) => {
+        const txt = el.textContent.toLowerCase();
+        el.style.display = !q || txt.includes(q) ? "" : "none";
+      });
+      document.querySelectorAll(".nav-link").forEach((el) => {
+        const txt = el.textContent.toLowerCase();
+        el.style.display = !q || txt.includes(q) ? "" : "none";
+      });
+    }
+
+    function setPlaybackBadge(id, status, detail, pillClass) {
+      stateById[id] = stateById[id] || {};
+      stateById[id].playback = { status, detail, updatedAt: new Date().toISOString() };
+      const el = document.getElementById("play-badge-" + id);
+      if (el) {
+        el.className = "pill " + pillClass;
+        el.textContent = detail ? `Audio: ${status} (${detail})` : `Audio: ${status}`;
+      }
+    }
+
+    function wireAudioEvents(id) {
+      const audio = document.getElementById("audio-" + id);
+      if (!audio) return;
+      audio.addEventListener("loadstart", () => setPlaybackBadge(id, "LOADING", "", "wait"));
+      audio.addEventListener("loadedmetadata", () => {
+        const dur = Number.isFinite(audio.duration) ? `${audio.duration.toFixed(1)}s` : "";
+        setPlaybackBadge(id, "LOADED", dur, "ok");
+      });
+      audio.addEventListener("playing", () => {
+        const dur = Number.isFinite(audio.duration) ? `${audio.duration.toFixed(1)}s` : "";
+        setPlaybackBadge(id, "PLAYING", dur, "ok");
+      });
+      audio.addEventListener("pause", () => {
+        if (audio.currentTime > 0 && !audio.ended) {
+          setPlaybackBadge(id, "PAUSED", `${audio.currentTime.toFixed(1)}s`, "idle");
+        }
+      });
+      audio.addEventListener("ended", () => setPlaybackBadge(id, "PLAYED (ENDED)", "", "ok"));
+      audio.addEventListener("error", () => {
+        const err = audio.error;
+        const msg = err ? `code ${err.code}${err.message ? ": " + err.message : ""}` : "decode/network error";
+        setPlaybackBadge(id, "FAILED", msg, "err");
+      });
+    }
+
+    function render() {
+      const nav = document.getElementById("sidebarNav");
+      const root = document.getElementById("endpointsRoot");
+      let navHtml = "";
+      let bodyHtml = "";
+
+      for (const group of ENDPOINTS) {
+        navHtml += `<div class="nav-group">${escapeHtml(group.group)}</div>`;
+        bodyHtml += `<h2 class="section-title">${escapeHtml(group.group)}</h2>`;
+
+        for (const ep of group.items) {
+          navHtml += `<a class="nav-link" href="#ep-${ep.id}"><span class="method ${ep.method}">${ep.method}</span><span>${escapeHtml(ep.path)}</span></a>`;
+
+          const paramsHtml = (ep.params || []).map((p) => `
+            <div class="param-box">
+              <label>${escapeHtml(p.name)} (${p.in})</label>
+              <input id="param-${ep.id}-${p.name}" type="text" value="${escapeHtml(p.value || "")}" placeholder="${escapeHtml(p.placeholder || "")}" />
+            </div>
+          `).join("");
+
+          const bodyBox = ep.body ? `
+            <div class="param-box" style="margin-top:8px;">
+              <label>JSON Body</label>
+              <textarea id="body-${ep.id}">${escapeHtml(ep.body)}</textarea>
+            </div>` : "";
+
+          const hasAudio = Boolean(ep.audioField || ep.isBinaryAudio);
+          const audioHtml = hasAudio
+            ? `<div class="probe-row"><span id="play-badge-${ep.id}" class="pill idle">Audio: NOT TESTED</span></div><audio id="audio-${ep.id}" controls preload="none"></audio>`
+            : "";
+
+          bodyHtml += `
+            <section id="ep-${ep.id}" class="card ${ep.highlight ? "highlight" : ""}">
+              <div class="card-head">
+                <div class="card-path">
+                  <span class="method ${ep.method}">${ep.method}</span>
+                  <span>${escapeHtml(ep.path)}</span>
+                </div>
+                ${ep.auth ? '<span class="auth-tag">Bearer Auth</span>' : ""}
+              </div>
+              <p class="desc">${escapeHtml(ep.desc)}</p>
+              ${paramsHtml ? `<div class="params-grid">${paramsHtml}</div>` : ""}
+              ${bodyBox}
+              <div class="actions">
+                <button onclick="sendRequest('${ep.id}')">Send Request</button>
+                <button class="secondary" id="copy-report-${ep.id}" onclick="copyReport('${ep.id}')">Copy Report</button>
+                <button class="secondary" id="copy-json-${ep.id}" onclick="copyJson('${ep.id}')">Copy JSON</button>
+                <div id="status-${ep.id}" class="status-bar"></div>
+              </div>
+              <div id="probe-${ep.id}" class="probe-row"></div>
+              ${audioHtml}
+              <details id="details-${ep.id}" open style="margin-top:8px;">
+                <summary style="cursor:pointer; font-size:0.78rem; color:var(--muted);">Response</summary>
+                <pre id="out-${ep.id}">Not sent yet.</pre>
+              </details>
+            </section>
+          `;
+        }
+      }
+
+      nav.innerHTML = navHtml;
+      root.innerHTML = bodyHtml;
+      for (const g of ENDPOINTS) {
+        for (const ep of g.items) {
+          if (ep.audioField || ep.isBinaryAudio) wireAudioEvents(ep.id);
+        }
+      }
+    }
+
+    function findEndpoint(id) {
+      for (const g of ENDPOINTS) {
+        for (const item of g.items) {
+          if (item.id === id) return item;
+        }
+      }
+      return null;
+    }
+
+    async function copyText(btnId, text, defaultLabel) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = document.getElementById(btnId);
+        if (btn) {
+          btn.textContent = "Copied!";
+          btn.classList.add("copy-ok");
+          setTimeout(() => {
+            btn.textContent = defaultLabel;
+            btn.classList.remove("copy-ok");
+          }, 1500);
+        }
+      } catch {
+        alert("Clipboard copy failed. Copy from the response box manually.");
+      }
+    }
+
+    function buildReport(id) {
+      const ep = findEndpoint(id);
+      const st = stateById[id] || {};
+      const report = {
+        endpoint: ep ? `${ep.method} ${ep.path}` : id,
+        requestUrl: st.url || null,
+        httpStatus: st.httpStatus ?? null,
+        latencyMs: st.latencyMs ?? null,
+        played: st.playback ? st.playback.status === "PLAYING" || st.playback.status === "PLAYED (ENDED)" || st.playback.status === "LOADED" : null,
+        playbackStatus: st.playback || null,
+        response: st.json !== undefined ? st.json : st.rawText || null,
+      };
+      return JSON.stringify(report, null, 2);
+    }
+
+    function copyReport(id) {
+      copyText("copy-report-" + id, buildReport(id), "Copy Report");
+    }
+
+    function copyJson(id) {
+      const st = stateById[id] || {};
+      const txt = st.json !== undefined ? JSON.stringify(st.json, null, 2) : (st.rawText || document.getElementById("out-" + id).textContent);
+      copyText("copy-json-" + id, txt, "Copy JSON");
+    }
+
+    function copyLastReport() {
+      if (!lastTestedId) return alert("Run any endpoint first.");
+      copyText("copyLastBtn", buildReport(lastTestedId), "Copy Last Report");
+    }
+
+    async function sendRequest(id) {
+      const ep = findEndpoint(id);
+      if (!ep) return;
+      lastTestedId = id;
+
+      const base = document.getElementById("baseUrl").value.trim().replace(/\/+$/, "");
+      const token = document.getElementById("authToken").value.trim();
+      const statusEl = document.getElementById("status-" + id);
+      const outEl = document.getElementById("out-" + id);
+      const probeEl = document.getElementById("probe-" + id);
+      probeEl.innerHTML = "";
+
+      let path = ep.path;
+      const query = new URLSearchParams();
+      for (const p of ep.params || []) {
+        const val = document.getElementById(`param-${id}-${p.name}`).value.trim();
+        if (p.in === "path") {
+          path = path.replace(":" + p.name, encodeURIComponent(val));
+        } else if (p.in === "query" && val !== "") {
+          query.set(p.name, val);
+        }
+      }
+
+      const qs = query.toString();
+      const url = `${base}${path}${qs ? "?" + qs : ""}`;
+      stateById[id] = { ...(stateById[id] || {}), url };
+
+      if (ep.isBinaryAudio) {
+        const audio = document.getElementById("audio-" + id);
+        audio.src = url;
+        audio.play().catch((e) => setPlaybackBadge(id, "AUTOPLAY BLOCKED", e?.message || "", "wait"));
+        stateById[id].httpStatus = "AUDIO_SRC";
+        stateById[id].rawText = url;
+        statusEl.innerHTML = `<span class="pill ok">STREAMING</span><span>${escapeHtml(url)}</span>`;
+        outEl.textContent = `Audio element src set to:\n${url}`;
+        return;
+      }
+
+      statusEl.innerHTML = `<span class="pill wait">LOADING</span><span>${escapeHtml(url)}</span>`;
+      const headers = {};
+      if (token) headers["Authorization"] = "Bearer " + token;
+      const opts = { method: ep.method, headers };
+
+      if (ep.body) {
+        headers["Content-Type"] = "application/json";
+        opts.body = document.getElementById("body-" + id).value;
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch(url, opts);
+        const ms = Math.round(performance.now() - t0);
+        const text = await res.text();
+        let json = null;
+        try { json = JSON.parse(text); } catch {}
+
+        stateById[id] = {
+          ...(stateById[id] || {}),
+          url,
+          httpStatus: res.status,
+          latencyMs: ms,
+          rawText: text,
+          json: json ?? undefined,
+        };
+
+        statusEl.innerHTML = `<span class="pill ${res.ok ? "ok" : "err"}">${res.status}</span><span>${ms} ms</span><span>${escapeHtml(url)}</span>`;
+        outEl.textContent = json ? JSON.stringify(json, null, 2) : text;
+
+        if (ep.capturesToken && json && json.token) {
+          document.getElementById("authToken").value = json.token;
+        }
+
+        if (ep.audioField && json && json[ep.audioField]) {
+          const audio = document.getElementById("audio-" + id);
+          audio.src = json[ep.audioField];
+          audio.play().catch((e) => setPlaybackBadge(id, "READY (CLICK PLAY)", e?.message || "", "wait"));
+        } else if (ep.audioField) {
+          setPlaybackBadge(id, "NO URL", "", "err");
+        }
+
+        if (ep.probeField && json && json[ep.probeField]) {
+          const p = json[ep.probeField];
+          const badge = (label, code) => {
+            const cls = code === 200 || code === 206 ? "ok" : "err";
+            return `<span class="pill ${cls}">${label}: ${code ?? "ERR"}</span>`;
+          };
+          probeEl.innerHTML =
+            `<span class="pill ok">Client: ${escapeHtml(json.resolvedClient || "none")}</span>` +
+            badge("openGET", p.openGetStatus) +
+            badge("Range 0-", p.range0Status) +
+            badge("Chunk 64KB", p.chunkStatus);
+        }
+      } catch (err) {
+        const ms = Math.round(performance.now() - t0);
+        const msg = err instanceof Error ? err.message : String(err);
+        stateById[id] = { ...(stateById[id] || {}), url, httpStatus: "NETWORK_ERROR", latencyMs: ms, rawText: msg };
+        statusEl.innerHTML = `<span class="pill err">NETWORK ERROR</span><span>${ms} ms</span>`;
+        outEl.textContent = msg;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
