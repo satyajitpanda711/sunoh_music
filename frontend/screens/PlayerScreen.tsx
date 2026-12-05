@@ -6,6 +6,7 @@ import {
   type ComponentRef,
 } from "react";
 import {
+  ActivityIndicator,
   View,
   Text,
   Image,
@@ -25,7 +26,10 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import {
+  Check,
   ChevronLeft,
+  Download,
+  ListMusic,
   MoreHorizontal,
   Heart,
   Shuffle,
@@ -37,9 +41,15 @@ import {
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { usePlayerStore } from "../store/player-store";
+import { useDownloadStore } from "../store/download-store";
 import { getThumbnailColor, toggleLikeSong } from "../util/services/music-api";
 import { playQueueSong } from "../util/play-track";
-import { PlayerLyricsSection } from "../components/PlayerLyricsSection";
+import {
+  ExpandedLyricsOverlay,
+  PlayerLyricsSection,
+  type CardRect,
+} from "../components/PlayerLyricsSection";
+import type { TrackLyricsResponse } from "../util/services/music-api";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -284,10 +294,40 @@ export default function PlayerScreen() {
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const scrollPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lyricsSectionY, setLyricsSectionY] = useState(0);
+  const [expandedOriginRect, setExpandedOriginRect] = useState<CardRect | null>(null);
+  const [liveLyricsState, setLiveLyricsState] = useState<{
+    lyrics: TrackLyricsResponse | null;
+    currentLineIndex: number;
+    isSaved: boolean;
+    copied: boolean;
+    onToggleSave: () => void;
+    onCopy: (selectedText?: string) => void;
+    onShare: (selectedText?: string) => void;
+    onSeek: (seconds: number) => void;
+  } | null>(null);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
   const [isInLyricsView, setIsInLyricsView] = useState(false);
 
   const liked = Boolean(currentSong?.id && likedVideoIds.includes(currentSong.id));
+  const downloadItems = useDownloadStore((s) => s.items);
+  const downloadSongByVideoId = useDownloadStore((s) => s.downloadSongByVideoId);
+  const downloadRecord = currentSong?.id
+    ? downloadItems.find(
+        (d) => d.videoId === currentSong.id || d.id === `yt_${currentSong.id}`
+      )
+    : undefined;
+
+  const handleDownloadCurrent = async () => {
+    if (!currentSong?.id) return;
+    await downloadSongByVideoId({
+      videoId: currentSong.id,
+      title: currentSong.title,
+      artist: currentSong.artist,
+      ...(currentSong.album ? { album: currentSong.album } : {}),
+      ...(currentSong.coverUrl ? { artworkUrl: currentSong.coverUrl } : {}),
+      ...(currentSong.duration ? { duration: currentSong.duration } : {}),
+    });
+  };
 
   const handleToggleLike = async () => {
     if (!currentSong?.id) return;
@@ -476,28 +516,73 @@ export default function PlayerScreen() {
             }}
           />
 
-          <Pressable
-            onPress={() => void handleToggleLike()}
-            accessibilityLabel="Favorite"
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.45)",
-              backgroundColor: liked
-                ? "rgba(255,255,255,0.22)"
-                : "rgba(255,255,255,0.08)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Heart
-              size={19}
-              color="#ffffff"
-              fill={liked ? "#ffffff" : "transparent"}
-            />
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Pressable
+              onPress={() => navigation.navigate("Queue" as never)}
+              accessibilityLabel="Open Queue"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.45)",
+                backgroundColor: "rgba(255,255,255,0.08)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ListMusic size={18} color="#ffffff" />
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleDownloadCurrent()}
+              accessibilityLabel="Download"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.45)",
+                backgroundColor:
+                  downloadRecord?.status === "completed"
+                    ? "rgba(34,197,94,0.24)"
+                    : "rgba(255,255,255,0.08)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {downloadRecord?.status === "downloading" ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : downloadRecord?.status === "completed" ? (
+                <Check size={18} color="#86efac" />
+              ) : (
+                <Download size={18} color="#ffffff" />
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleToggleLike()}
+              accessibilityLabel="Favorite"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.45)",
+                backgroundColor: liked
+                  ? "rgba(255,255,255,0.22)"
+                  : "rgba(255,255,255,0.08)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Heart
+                size={19}
+                color="#ffffff"
+                fill={liked ? "#ffffff" : "transparent"}
+              />
+            </Pressable>
+          </View>
         </View>
 
         {/* Title & Artist */}
@@ -669,9 +754,26 @@ export default function PlayerScreen() {
             sectionTopY={lyricsSectionY}
             isUserScrolling={isUserScrolling}
             isInLyricsView={isInLyricsView}
+            onExpand={({ originRect }) => setExpandedOriginRect(originRect)}
+            onSyncUpdate={setLiveLyricsState}
           />
         </View>
       </ScrollView>
+
+      {expandedOriginRect && liveLyricsState?.lyrics ? (
+        <ExpandedLyricsOverlay
+          originRect={expandedOriginRect}
+          lyrics={liveLyricsState.lyrics}
+          currentLineIndex={liveLyricsState.currentLineIndex}
+          isSaved={liveLyricsState.isSaved}
+          copied={liveLyricsState.copied}
+          onToggleSave={liveLyricsState.onToggleSave}
+          onCopy={liveLyricsState.onCopy}
+          onShare={liveLyricsState.onShare}
+          onSeek={liveLyricsState.onSeek}
+          onCloseComplete={() => setExpandedOriginRect(null)}
+        />
+      ) : null}
     </View>
   );
 }

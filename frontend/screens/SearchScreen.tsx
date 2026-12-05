@@ -30,8 +30,10 @@ import {
 } from "@react-navigation/native";
 import {
   ArrowUpLeft,
+  Check,
   ChevronRight,
   Disc,
+  Download,
   ListMusic,
   Music,
   Pause,
@@ -42,13 +44,14 @@ import {
 } from "lucide-react-native";
 import type { MainTabParamList } from "../navigation/navigation-ref";
 import {
-  getSongUrl,
   getThumbnailColor,
   getYtmSuggestions,
   recordPlayStart,
   searchYtm,
 } from "../util/services/music-api";
+import { resolvePlayableAudioSource } from "../util/play-track";
 import { usePlayerStore } from "../store/player-store";
+import { useDownloadStore } from "../store/download-store";
 import {
   configureBackgroundAudio,
   formatDuration,
@@ -194,12 +197,15 @@ export default function SearchScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const player = usePlayerStore((s) => s.player);
+  const downloadItems = useDownloadStore((s) => s.items);
+  const downloadSongByVideoId = useDownloadStore((s) => s.downloadSongByVideoId);
   const currentSong = usePlayerStore((s) => s.currentSong);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const accentColor = usePlayerStore((s) => s.accentColor);
   const setSong = usePlayerStore((s) => s.setSong);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const setAccentColor = usePlayerStore((s) => s.setAccentColor);
+  const setPlaylistQueue = usePlayerStore((s) => s.setPlaylistQueue);
 
   const runSearch = useCallback(async (raw: string, preferredTab?: FilterTab) => {
     const trimmed = raw.trim();
@@ -295,7 +301,7 @@ export default function SearchScreen() {
       await configureBackgroundAudio();
 
       const [{ audioUrl, headers }, color] = await Promise.all([
-        getSongUrl(song.id),
+        resolvePlayableAudioSource(song.id),
         song.thumbnail ? getThumbnailColor(song.id, song.thumbnail) : null,
       ]);
 
@@ -310,6 +316,21 @@ export default function SearchScreen() {
         coverUrl: song.thumbnail,
         audioUrl,
         duration: song.duration,
+      });
+
+      const searchQueue = songs.map((s) => ({
+        id: s.id,
+        title: s.title,
+        artist: s.artist,
+        album: s.album || undefined,
+        coverUrl: s.thumbnail,
+        audioUrl: s.id === song.id ? audioUrl : "",
+        duration: s.duration,
+      }));
+      const startIdx = Math.max(0, searchQueue.findIndex((s) => s.id === song.id));
+      setPlaylistQueue(searchQueue, startIdx, {
+        id: "search",
+        title: "Search Results",
       });
 
       if (color) setAccentColor(color);
@@ -708,28 +729,69 @@ export default function SearchScreen() {
                         : ""}
                     </Text>
                   </View>
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: isActive
-                        ? accentColor
-                        : "rgba(255,255,255,0.1)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {isTrackPlaying ? (
-                      <Pause size={14} color="#fff" fill="#fff" />
-                    ) : (
-                      <Play
-                        size={14}
-                        color="#fff"
-                        fill="#fff"
-                        style={{ marginLeft: 1.5 }}
-                      />
-                    )}
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {(() => {
+                      const dl = downloadItems.find(
+                        (d) => d.videoId === item.id || d.id === `yt_${item.id}`
+                      );
+                      return (
+                        <Pressable
+                          onPress={() =>
+                            void downloadSongByVideoId({
+                              videoId: item.id,
+                              title: item.title,
+                              artist: item.artist,
+                              ...(item.album ? { album: item.album } : {}),
+                              ...(item.thumbnail ? { artworkUrl: item.thumbnail } : {}),
+                              ...(item.duration ? { duration: item.duration } : {}),
+                            })
+                          }
+                          hitSlop={6}
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 17,
+                            backgroundColor:
+                              dl?.status === "completed"
+                                ? "rgba(34,197,94,0.2)"
+                                : "rgba(255,255,255,0.08)",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {dl?.status === "downloading" ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                          ) : dl?.status === "completed" ? (
+                            <Check size={14} color="#86efac" />
+                          ) : (
+                            <Download size={14} color="#fff" />
+                          )}
+                        </Pressable>
+                      );
+                    })()}
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        backgroundColor: isActive
+                          ? accentColor
+                          : "rgba(255,255,255,0.1)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {isTrackPlaying ? (
+                        <Pause size={14} color="#fff" fill="#fff" />
+                      ) : (
+                        <Play
+                          size={14}
+                          color="#fff"
+                          fill="#fff"
+                          style={{ marginLeft: 1.5 }}
+                        />
+                      )}
+                    </View>
                   </View>
                 </Pressable>
               );

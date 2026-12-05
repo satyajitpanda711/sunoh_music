@@ -10,6 +10,7 @@ export interface BuiltQueue {
   head: QueueNode | null;
   tail: QueueNode | null;
   current: QueueNode | null;
+  ordered: Song[];
 }
 
 function shuffleOthers(songs: Song[], startIndex: number): Song[] {
@@ -35,11 +36,11 @@ export function buildPlaybackQueue(
   options: { shuffle: boolean; repeat: boolean }
 ): BuiltQueue {
   if (songs.length === 0) {
-    return { head: null, tail: null, current: null };
+    return { head: null, tail: null, current: null, ordered: [] };
   }
 
   const safeStart = Math.max(0, Math.min(startIndex, songs.length - 1));
-  const ordered = options.shuffle ? shuffleOthers(songs, safeStart) : songs;
+  const ordered = options.shuffle ? shuffleOthers(songs, safeStart) : [...songs];
   const targetStartIdx = options.shuffle ? 0 : safeStart;
 
   let head: QueueNode | null = null;
@@ -65,7 +66,7 @@ export function buildPlaybackQueue(
     (head as QueueNode).prev = tail;
   }
 
-  return { head, tail, current };
+  return { head, tail, current, ordered };
 }
 
 /**

@@ -24,6 +24,7 @@ type PlayerStore = {
   likedVideoIds: string[];
 
   queue: Song[];
+  orderedQueue: Song[];
   queueHead: QueueNode | null;
   queueTail: QueueNode | null;
   currentNode: QueueNode | null;
@@ -49,6 +50,8 @@ type PlayerStore = {
   toggleRepeat: () => void;
   stepNext: () => Song | null;
   stepPrev: () => Song | null;
+  jumpToQueueIndex: (index: number) => Song | null;
+  removeFromQueue: (songId: string) => void;
 };
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
@@ -62,6 +65,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   likedVideoIds: [],
 
   queue: [],
+  orderedQueue: [],
   queueHead: null,
   queueTail: null,
   currentNode: null,
@@ -93,6 +97,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     });
     set({
       queue: songs,
+      orderedQueue: built.ordered,
       queueHead: built.head,
       queueTail: built.tail,
       currentNode: built.current,
@@ -119,6 +124,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     });
     set({
       shuffleEnabled: nextShuffle,
+      orderedQueue: built.ordered,
       queueHead: built.head,
       queueTail: built.tail,
       currentNode: built.current,
@@ -146,5 +152,50 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const prevNode = currentNode.prev;
     set({ currentNode: prevNode });
     return prevNode.song;
+  },
+
+  jumpToQueueIndex: (index) => {
+    const { queueHead, orderedQueue } = get();
+    if (index < 0 || index >= orderedQueue.length) return null;
+    let node = queueHead;
+    for (let i = 0; i < index && node; i++) {
+      node = node.next;
+    }
+    if (!node) return null;
+    set({ currentNode: node });
+    return node.song;
+  },
+
+  removeFromQueue: (songId) => {
+    const { queue, orderedQueue, currentSong, repeatMode } = get();
+    const nextQueue = queue.filter((s) => s.id !== songId);
+    const nextOrdered = orderedQueue.filter((s) => s.id !== songId);
+    if (nextOrdered.length === 0) {
+      set({
+        queue: [],
+        orderedQueue: [],
+        queueHead: null,
+        queueTail: null,
+        currentNode: null,
+      });
+      return;
+    }
+    const currentIdx = currentSong
+      ? Math.max(
+          0,
+          nextOrdered.findIndex((s) => s.id === currentSong.id)
+        )
+      : 0;
+    const built = buildPlaybackQueue(nextOrdered, currentIdx, {
+      shuffle: false,
+      repeat: repeatMode === "all",
+    });
+    set({
+      queue: nextQueue,
+      orderedQueue: built.ordered,
+      queueHead: built.head,
+      queueTail: built.tail,
+      currentNode: built.current,
+    });
   },
 }));

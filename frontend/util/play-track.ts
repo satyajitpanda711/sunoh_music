@@ -1,4 +1,6 @@
 import { usePlayerStore } from "../store/player-store";
+import { getCompletedDownloadByVideoId } from "./services/local-library-db";
+import { verifyLocalAudioFile } from "./services/local-storage";
 import {
   getSongArtwork,
   getSongUrl,
@@ -10,6 +12,43 @@ import {
 } from "./services/local-audio";
 import type { Song } from "./services/type";
 
+/**
+ * Unified playback source resolver:
+ * 1. Checks local SQLite library & verifies file exists on disk (offline-first).
+ * 2. Falls back to the online stream resolver if not downloaded locally.
+ */
+export async function resolvePlayableAudioSource(
+  videoId: string,
+  forceRefresh = false
+): Promise<{
+  audioUrl: string;
+  headers: Record<string, string>;
+  isOffline: boolean;
+  localArtwork?: string;
+}> {
+  if (!forceRefresh) {
+    const localRecord = getCompletedDownloadByVideoId(videoId);
+    if (localRecord) {
+      const check = verifyLocalAudioFile(localRecord.localUri);
+      if (check.exists) {
+        return {
+          audioUrl: localRecord.localUri,
+          headers: {},
+          isOffline: true,
+          ...(localRecord.artwork ? { localArtwork: localRecord.artwork } : {}),
+        };
+      }
+    }
+  }
+
+  const online = await getSongUrl(videoId, forceRefresh);
+  return {
+    audioUrl: online.audioUrl,
+    headers: online.headers,
+    isOffline: false,
+  };
+}
+
 export async function playQueueSong(
   song: Song,
   playbackContext: "home" | "search" | "playlist" | "library" = "playlist"
@@ -19,17 +58,18 @@ export async function playQueueSong(
 
   await configureBackgroundAudio();
 
-  const [{ audioUrl, headers }, artwork] = await Promise.all([
-    getSongUrl(song.id),
-    getSongArtwork(song.id, song.title, song.artist),
-  ]);
+  const resolved = await resolvePlayableAudioSource(song.id);
+  const artwork = resolved.isOffline
+    ? null
+    : await getSongArtwork(song.id, song.title, song.artist).catch(() => null);
 
-  player.replace({ uri: audioUrl, headers });
+  player.replace({ uri: resolved.audioUrl, headers: resolved.headers });
   player.play();
 
   const cleanTitle = artwork?.cleanTitle || song.title;
   const cleanArtist = artwork?.cleanArtist || song.artist;
-  const bestArtwork = artwork?.artworkUrl || song.coverUrl || "";
+  const bestArtwork =
+    resolved.localArtwork || artwork?.artworkUrl || song.coverUrl || "";
 
   setSong({
     id: song.id,
@@ -37,7 +77,7 @@ export async function playQueueSong(
     artist: cleanArtist,
     album: artwork?.album || song.album || "",
     coverUrl: bestArtwork,
-    audioUrl,
+    audioUrl: resolved.audioUrl,
     duration: song.duration || 0,
   });
   setIsPlaying(true);
@@ -49,16 +89,18 @@ export async function playQueueSong(
     ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
   });
 
-  void recordPlayStart({
-    source: "streaming",
-    videoId: song.id,
-    title: cleanTitle,
-    artist: cleanArtist,
-    ...(artwork?.album || song.album
-      ? { album: artwork?.album || song.album }
-      : {}),
-    ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
-    ...(song.duration ? { duration: song.duration } : {}),
-    playbackContext,
-  });
+  if (!resolved.isOffline) {
+    void recordPlayStart({
+      source: "streaming",
+      videoId: song.id,
+      title: cleanTitle,
+      artist: cleanArtist,
+      ...(artwork?.album || song.album
+        ? { album: artwork?.album || song.album }
+        : {}),
+      ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
+      ...(song.duration ? { duration: song.duration } : {}),
+      playbackContext,
+    });
+  }
 }

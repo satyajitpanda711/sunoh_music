@@ -13,6 +13,7 @@ import SearchScreen from './screens/SearchScreen';
 import DownloadsScreen from './screens/DownloadsScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import PlayerScreen from './screens/PlayerScreen';
+import QueueScreen from './screens/QueueScreen';
 import SavedLyricsScreen from './screens/SavedLyricsScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import PlaylistScreen from './screens/PlaylistScreen';
@@ -27,6 +28,7 @@ import {
 } from './navigation/navigation-ref';
 import { usePlayerStore } from './store/player-store';
 import { useAuthStore } from './store/auth-store';
+import { useDownloadStore } from './store/download-store';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createStackNavigator<RootStackParamList>();
@@ -65,10 +67,12 @@ export default function App() {
   const token = useAuthStore((state) => state.token);
   const isHydrated = useAuthStore((state) => state.isHydrated);
   const hydrateAuth = useAuthStore((state) => state.hydrateAuth);
+  const hydrateLibrary = useDownloadStore((state) => state.hydrateLibrary);
 
   useEffect(() => {
     void hydrateAuth();
-  }, [hydrateAuth]);
+    hydrateLibrary();
+  }, [hydrateAuth, hydrateLibrary]);
 
   const syncCurrentRoute = () => {
     const routeName = navigationRef.getCurrentRoute()?.name;
@@ -133,6 +137,13 @@ export default function App() {
           <Stack.Screen
             name="Playlist"
             component={PlaylistScreen}
+            options={{
+              ...TransitionPresets.SlideFromRightIOS,
+            }}
+          />
+          <Stack.Screen
+            name="Queue"
+            component={QueueScreen}
             options={{
               ...TransitionPresets.SlideFromRightIOS,
             }}

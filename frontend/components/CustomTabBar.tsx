@@ -50,6 +50,7 @@ export function CustomTabBar({
           alignItems: "center",
           justifyContent: "space-around",
           paddingHorizontal: 10,
+          opacity:0.97
         }}
       >
         {state.routes.map((route, index) => {
@@ -94,6 +95,7 @@ export function CustomTabBar({
               }}
             >
               <Icon
+              opacity={isFocused?1:0.5}
                 size={21}
                 color={color}
                 strokeWidth={isFocused ? 2.2 : 1.75}
@@ -106,6 +108,7 @@ export function CustomTabBar({
               <Text
                 numberOfLines={1}
                 style={{
+                  opacity:0.5,
                   marginTop: 4,
                   fontSize: 11,
                   fontFamily: isFocused

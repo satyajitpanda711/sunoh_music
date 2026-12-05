@@ -29,10 +29,9 @@ import {
   Pause,
   X,
 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
-  getSongUrl,
   getSongArtwork,
   getRecentFeed,
   getRegionalCharts,
@@ -41,6 +40,7 @@ import {
   type DynamicHomeSection,
   type RecentPlaylistItem,
 } from "../util/services/music-api";
+import { resolvePlayableAudioSource } from "../util/play-track";
 import { usePlayerStore } from "../store/player-store";
 import { useAuthStore } from "../store/auth-store";
 import { syncLockScreenControls } from "../util/services/local-audio";
@@ -63,21 +63,6 @@ const QUICK_ACTIONS = [
   { id: "playlists", label: "Playlists", Icon: ListMusic },
   { id: "downloads", label: "Downloads", Icon: Download },
   { id: "radio", label: "Radio", Icon: Radio },
-] as const;
-
-const YOUR_MIXES = [
-  {
-    id: "daily-mix-1",
-    title: "Daily Mix 1",
-    subtitle: "BTS, RM, Anuv Jain",
-    query: "BTS Anuv Jain",
-  },
-  {
-    id: "chill-mix",
-    title: "Chill Mix",
-    subtitle: "Indie, Lo-fi, K-Pop",
-    query: "Anuv Jain Indie chill",
-  },
 ] as const;
 
 /**
@@ -125,13 +110,6 @@ function buildSongGradient(
   return [top, mid, "#0c0c0e"];
 }
 
-function getTimeGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning,";
-  if (hour < 17) return "Good Afternoon,";
-  return "Good Evening,";
-}
-
 function SunohBrandLogo() {
   const bars = [8, 15, 11, 17, 9];
   return (
@@ -144,6 +122,7 @@ function SunohBrandLogo() {
             height,
             borderRadius: 2,
             backgroundColor: "rgba(255,255,255,0.92)",
+            opacity:0.5,
           }}
         />
       ))}
@@ -151,7 +130,7 @@ function SunohBrandLogo() {
   );
 }
 
-function HorizontalSongCard({
+const HorizontalSongCard = memo(function HorizontalSongCard({
   song,
   isCurrent,
   isPlaying,
@@ -179,11 +158,13 @@ function HorizontalSongCard({
           backgroundColor: "rgba(255,255,255,0.06)",
         }}
       >
-        <Image
-          source={{ uri: song.thumbnail }}
-          style={{ width: "100%", height: "100%" }}
-          resizeMode="cover"
-        />
+        {song.thumbnail ? (
+          <Image
+            source={{ uri: song.thumbnail }}
+            style={{ width: "100%", height: "100%" }}
+            resizeMode="cover"
+          />
+        ) : null}
 
         {isCurrent && (
           <View
@@ -214,23 +195,23 @@ function HorizontalSongCard({
       </View>
 
       <Text
-        className="font-inter-semibold text-white text-[13px] mt-2"
+        className="font-inter-semibold text-white text-[13px] mt-2 w-[120px]"
         numberOfLines={1}
       >
         {song.title}
       </Text>
 
       <Text
-        className="font-inter text-white/60 text-[11.5px] mt-0.5"
+        className="font-inter text-white/60 text-[11.5px] mt-0.5 w-[120px]"
         numberOfLines={1}
       >
         {song.artist}
       </Text>
     </Pressable>
   );
-}
+});
 
-function NetflixRankedCard({
+const NetflixRankedCard = memo(function NetflixRankedCard({
   song,
   rank,
   isCurrent,
@@ -262,7 +243,7 @@ function NetflixRankedCard({
           lineHeight: 68,
           fontFamily: "Inter_700Bold",
           color: "rgba(255,255,255,0.22)",
-          zIndex: 1,
+          zIndex: 0,
         }}
       >
         {rank}
@@ -278,11 +259,13 @@ function NetflixRankedCard({
           zIndex: 2,
         }}
       >
-        <Image
-          source={{ uri: song.thumbnail }}
-          style={{ width: "100%", height: "100%" }}
-          resizeMode="cover"
-        />
+        {song.thumbnail ? (
+          <Image
+            source={{ uri: song.thumbnail }}
+            style={{ width: "100%", height: "100%" }}
+            resizeMode="cover"
+          />
+        ) : null}
 
         {isCurrent && (
           <View
@@ -313,21 +296,21 @@ function NetflixRankedCard({
       </View>
 
       <Text
-        className="font-inter-semibold text-white text-[13px] mt-2"
+        className="font-inter-semibold text-white text-[13px] mt-2 w-[120px]"
         numberOfLines={1}
       >
         {song.title}
       </Text>
 
       <Text
-        className="font-inter text-white/60 text-[11.5px] mt-0.5"
+        className="font-inter text-white/60 text-[11.5px] mt-0.5 w-[120px]"
         numberOfLines={1}
       >
         {song.artist}
       </Text>
     </Pressable>
   );
-}
+});
 
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
@@ -350,9 +333,9 @@ export default function HomeScreen() {
   const setStoreSong = usePlayerStore((s) => s.setSong);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const setAccentColor = usePlayerStore((s) => s.setAccentColor);
+  const setPlaylistQueue = usePlayerStore((s) => s.setPlaylistQueue);
   const authUser = useAuthStore((s) => s.user);
 
-  const greeting = useMemo(() => getTimeGreeting(), []);
   const targetGradient = useMemo(
     () => buildSongGradient(accentColor, Boolean(currentSong)),
     [accentColor, currentSong]
@@ -467,7 +450,7 @@ export default function HomeScreen() {
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
       ]);
       const [{ audioUrl, headers }, artwork] = await Promise.all([
-        getSongUrl(song.id),
+        resolvePlayableAudioSource(song.id),
         artworkPromise,
       ]);
 
@@ -502,6 +485,39 @@ export default function HomeScreen() {
         audioUrl,
         duration: song.duration,
       });
+
+      const homePool = [
+        ...recentSongs,
+        ...forYouSongs,
+        ...dynamicSections.flatMap((sec) => sec.tracks),
+        ...indiaTop10,
+        ...beyondSongs,
+      ];
+      const seenIds = new Set<string>();
+      const uniqueQueue = homePool
+        .filter((s) => {
+          if (seenIds.has(s.id)) return false;
+          seenIds.add(s.id);
+          return true;
+        })
+        .map((s) => ({
+          id: s.id,
+          title: s.id === song.id ? cleanTitle : s.title,
+          artist: s.id === song.id ? cleanArtist : s.artist,
+          coverUrl: s.id === song.id ? coverUrl : s.thumbnail,
+          audioUrl: s.id === song.id ? audioUrl : "",
+          duration: s.duration,
+        }));
+      const startIdx = Math.max(
+        0,
+        uniqueQueue.findIndex((s) => s.id === song.id)
+      );
+      if (uniqueQueue.length > 0) {
+        setPlaylistQueue(uniqueQueue, startIdx, {
+          id: "home",
+          title: "Home Mix",
+        });
+      }
 
       syncLockScreenControls(player, {
         title: cleanTitle,
@@ -566,6 +582,7 @@ export default function HomeScreen() {
       <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
         <ScrollView
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews
           contentContainerStyle={{ paddingBottom: 185 }}
           refreshControl={
             <RefreshControl
@@ -579,10 +596,10 @@ export default function HomeScreen() {
         >
           {/* Header */}
           <View className="px-5 pt-2 pb-3">
-            <View className="flex-row items-center justify-between mb-6">
+            <View className="flex-row items-center justify-between mb-3">
               <View className="flex-row items-center">
                 <SunohBrandLogo />
-                <Text className="font-inter-semibold text-white/95 text-[18px] ml-2.5 tracking-tight">
+                <Text className="font-inter-semibold text-white/50 text-[18px] ml-2.5 tracking-tight">
                   Sunoh
                 </Text>
               </View>
@@ -630,93 +647,113 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            {/* Greeting */}
-            <Text className="font-inter text-white/70 text-[18px] leading-[24px]">
-              {greeting}
-            </Text>
-            <Text className="font-inter-bold text-white text-[34px] leading-[40px] tracking-tight">
-              Satyajit
-            </Text>
+            {/* Editorial Headline (replaces greeting) */}
+            <View className="mb-4">
+              <GradientHeading
+                fontSize={30}
+                lineHeight={36}
+                fontFamily="OutfitBold"
+                letterSpacing={-0.7}
+              >
+                {currentSong ? "In your rotation" : "Curated for you"}
+              </GradientHeading>
+              <Text className="font-inter text-white/55 text-[13px] mt-0.5" numberOfLines={1}>
+                {currentSong
+                  ? `Playing ${currentSong.title} · ${currentSong.artist}`
+                  : "Fresh picks, charts & your offline library"}
+              </Text>
+            </View>
 
-            {/* Search Bar — taps transfer to dedicated Search screen */}
+            {/* Upgraded Search Bar */}
             <Pressable
               onPress={() => navigation.navigate("Discover", { autoFocus: true })}
               accessibilityRole="search"
               accessibilityLabel="Search songs, artists, albums"
               style={({ pressed }) => ({
-                marginTop: 18,
-                height: 46,
-                borderRadius: 23,
+                height: 52,
+                borderRadius: 26,
                 backgroundColor: pressed
-                  ? "rgba(255,255,255,0.14)"
-                  : "rgba(255,255,255,0.09)",
+                  ? "rgba(255,255,255,0.15)"
+                  : "rgba(255,255,255,0.08)",
                 borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.14)",
+                borderColor: "rgba(255,255,255,0.16)",
                 flexDirection: "row",
                 alignItems: "center",
-                paddingHorizontal: 15,
+                paddingLeft: 8,
+                paddingRight: 16,
               })}
             >
-              <Search size={17} color="rgba(255,255,255,0.65)" />
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: "rgba(255,255,255,0.1)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Search size={17} color="#ffffff" strokeWidth={2} />
+              </View>
               <Text
-                className="font-inter text-[14px] ml-2.5"
-                style={{ color: "rgba(255,255,255,0.52)" }}
+                className="font-inter-medium text-[14px] ml-3 flex-1"
+                style={{ color: "rgba(255,255,255,0.58)" }}
                 numberOfLines={1}
               >
                 Search songs, artists, albums...
               </Text>
             </Pressable>
 
-            {/* 4 Quick-Action Tiles */}
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 10,
-                marginTop: 14,
+            {/* Quick-Action Capsule Chips */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -20, marginTop: 14 }}
+              contentContainerStyle={{
+                paddingHorizontal: 20,
+                gap: 9,
               }}
             >
-              {QUICK_ACTIONS.map(({ id, label, Icon }) => (
-                <Pressable
-                  key={id}
-                  onPress={() => handleQuickAction(id)}
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    height: 68,
-                    borderRadius: 16,
-                    backgroundColor: pressed
-                      ? "rgba(255,255,255,0.14)"
-                      : "rgba(255,255,255,0.07)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.1)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  })}
-                >
-                  <Icon
-                    size={19}
-                    color="rgba(255,255,255,0.9)"
-                    strokeWidth={1.8}
-                  />
-                  <Text
-                    className="font-inter-medium text-white/80 text-[11.5px] mt-1.5 px-1"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
+              {QUICK_ACTIONS.map(({ id, label, Icon }) => {
+                const displayLabel = id === "downloads" ? "Offline" : label;
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => handleQuickAction(id)}
+                    style={({ pressed }) => ({
+                      height: 40,
+                      paddingHorizontal: 14,
+                      borderRadius: 20,
+                      backgroundColor: pressed
+                        ? "rgba(255,255,255,0.16)"
+                        : "rgba(255,255,255,0.08)",
+                      borderWidth: 1,
+                      borderColor: "rgba(255,255,255,0.14)",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 7,
+                    })}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Icon
+                      size={15}
+                      color="rgba(255,255,255,0.92)"
+                      strokeWidth={1.9}
+                    />
+                    <Text className="font-inter-semibold text-white/90 text-[12.5px]">
+                      {displayLabel}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
 
           {/* Recently Played */}
           {(recentlyPlayed.length > 0 || recentPlaylists.length > 0) && (
             <View className="mt-5">
               <View className="flex-row items-center justify-between px-5 mb-3.5">
-                <Text className="font-inter-bold text-white text-[19px]">
-                  Recently Played
-                </Text>
+                <GradientHeading children="Recently Played" />
+
               </View>
 
               <ScrollView
@@ -787,76 +824,6 @@ export default function HomeScreen() {
               </ScrollView>
             </View>
           )}
-
-          {/* Your Mixes */}
-          <View className="mt-7">
-            <View className="px-5 mb-3.5">
-              <Text className="font-inter-bold text-white text-[19px]">
-                Your Mixes
-              </Text>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-            >
-              {YOUR_MIXES.map((mix) => (
-                <Pressable
-                  key={mix.id}
-                  onPress={() =>
-                    navigation.navigate("Discover", { initialQuery: mix.query })
-                  }
-                  style={({ pressed }) => ({
-                    width: 210,
-                    height: 76,
-                    borderRadius: 16,
-                    backgroundColor: pressed
-                      ? "rgba(255,255,255,0.13)"
-                      : "rgba(255,255,255,0.07)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.1)",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    paddingHorizontal: 14,
-                  })}
-                >
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text
-                      className="font-inter-semibold text-white text-[15px]"
-                      numberOfLines={1}
-                    >
-                      {mix.title}
-                    </Text>
-                    <Text
-                      className="font-inter text-white/60 text-[12px] mt-0.5"
-                      numberOfLines={1}
-                    >
-                      {mix.subtitle}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 16,
-                      backgroundColor: "rgba(255,255,255,0.14)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Play
-                      size={13}
-                      color="#ffffff"
-                      fill="#ffffff"
-                      style={{ marginLeft: 1.5 }}
-                    />
-                  </View>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
 
           {/* Loading / Error State for Personalized Discovery */}
           {feedLoading && forYouSongs.length === 0 && <HomeFeedSkeleton />}

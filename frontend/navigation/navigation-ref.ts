@@ -13,6 +13,7 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Player: undefined;
+  Queue: undefined;
   SavedLyrics: { lyricId?: string } | undefined;
   Settings: undefined;
   Playlist: {
@@ -34,6 +35,7 @@ export const TAB_ROUTES = new Set<string>([
 
 export const HIDDEN_MINIPLAYER_ROUTES = new Set<string>([
   "Player",
+  "Queue",
   "SavedLyrics",
   "Settings",
 ]);
