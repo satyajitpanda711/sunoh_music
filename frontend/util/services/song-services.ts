@@ -5,7 +5,7 @@ export const getWaveLikeDuration = (currentTime: number, duration: number, bars 
     const height = Math.floor(Math.random() * 5) + 1;
 
     result.push(height);
-  }
+  } 
 
   return result;
 };
