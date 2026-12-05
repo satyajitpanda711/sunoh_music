@@ -479,6 +479,7 @@ export function ExpandedLyricsOverlay({
 
         {/* Scrollable Centered Lyrics */}
         <ScrollView
+          className="mb-3"
           ref={scrollRef}
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
@@ -534,7 +535,7 @@ export function ExpandedLyricsOverlay({
         </ScrollView>
 
         {/* Bottom Compact Playback Controls */}
-        <View className="px-6 pt-3 pb-1 border-t border-white/10">
+        <View className="px-6 pt-3 pb-1 border-t border-white/10 mb-6">
           <View className="h-1 rounded-full bg-white/15 overflow-hidden mb-2">
             <View
               className="h-full bg-white rounded-full"
