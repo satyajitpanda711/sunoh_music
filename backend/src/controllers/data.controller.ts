@@ -93,6 +93,7 @@ export async function getArtistsPaginated(req: Request, res: Response) {
     const { page, limit, skip } = parsePagination(req);
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
 
+    // a filter for searching artists by name
     const filter = q
       ? {
           name: {
