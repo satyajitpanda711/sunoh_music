@@ -54,6 +54,7 @@ interface LibraryStoreData {
   localPlaylists: LocalPlaylistRecord[];
   playbackHistory: Record<string, { position: number; playedAt: number }>;
   homePrefs?: HomePrefsData;
+  recentSearches?: string[];
 }
 
 const DEFAULT_HOME_PREFS: HomePrefsData = {
@@ -114,6 +115,9 @@ function readStore(): LibraryStoreData {
           : [],
         offlineMode: Boolean(parsed.homePrefs?.offlineMode),
       },
+      recentSearches: Array.isArray(parsed.recentSearches)
+        ? parsed.recentSearches.filter((q): q is string => typeof q === "string")
+        : [],
     };
     return cachedData;
   } catch {
@@ -297,4 +301,35 @@ export function setOfflineModePref(offlineMode: boolean): HomePrefsData {
   const nextPrefs: HomePrefsData = { ...current, offlineMode };
   writeStore({ ...store, homePrefs: nextPrefs });
   return nextPrefs;
+}
+
+export function getRecentSearches(): string[] {
+  return [...(readStore().recentSearches ?? [])];
+}
+
+export function addRecentSearch(query: string): string[] {
+  const clean = query.trim();
+  if (!clean) return getRecentSearches();
+  const store = readStore();
+  const next = [
+    clean,
+    ...(store.recentSearches ?? []).filter(
+      (q) => q.toLowerCase() !== clean.toLowerCase()
+    ),
+  ].slice(0, 12);
+  writeStore({ ...store, recentSearches: next });
+  return next;
+}
+
+export function removeRecentSearch(query: string): string[] {
+  const store = readStore();
+  const next = (store.recentSearches ?? []).filter((q) => q !== query);
+  writeStore({ ...store, recentSearches: next });
+  return next;
+}
+
+export function clearRecentSearches(): string[] {
+  const store = readStore();
+  writeStore({ ...store, recentSearches: [] });
+  return [];
 }
