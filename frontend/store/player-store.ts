@@ -16,6 +16,7 @@ export interface QueueSourceInfo {
 type PlayerStore = {
   currentSong: Song | null;
   isPlaying: boolean;
+  isLoading: boolean;
   currentTime: number;
   duration: number;
   accentColor: string;
@@ -36,6 +37,7 @@ type PlayerStore = {
 
   setSong: (song: Song) => void;
   setIsPlaying: (isPlaying: boolean) => void;
+  setIsLoading: (isLoading: boolean) => void;
   setCurrentTime: (time: number) => void;
   setDuration: (duration: number) => void;
   setAccentColor: (color: string) => void;
@@ -62,6 +64,7 @@ type PlayerStore = {
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
   currentSong: null,
   isPlaying: false,
+  isLoading: false,
   currentTime: 0,
   duration: 0,
   accentColor: "#1DB954",
@@ -83,6 +86,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   setSong: (song) => set({ currentSong: song }),
 
   setIsPlaying: (isPlaying) => set({ isPlaying }),
+
+  setIsLoading: (isLoading) => set({ isLoading }),
 
   setCurrentTime: (currentTime) => set({ currentTime }),
 

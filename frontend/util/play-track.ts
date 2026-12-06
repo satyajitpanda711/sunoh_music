@@ -6,6 +6,7 @@ import {
   getSongUrl,
   recordPlayStart,
 } from "./services/music-api";
+import { resolveAudioViaNativeExtractor } from "./services/native-extractor";
 import {
   configureBackgroundAudio,
   syncLockScreenControls,
@@ -41,6 +42,15 @@ export async function resolvePlayableAudioSource(
     }
   }
 
+  const nativeResolved = await resolveAudioViaNativeExtractor(videoId, forceRefresh);
+  if (nativeResolved?.audioUrl) {
+    return {
+      audioUrl: nativeResolved.audioUrl,
+      headers: {},
+      isOffline: false,
+    };
+  }
+
   const online = await getSongUrl(videoId, forceRefresh);
   return {
     audioUrl: online.audioUrl,
@@ -53,54 +63,60 @@ export async function playQueueSong(
   song: Song,
   playbackContext: "home" | "search" | "playlist" | "library" = "playlist"
 ) {
-  const { player, setSong, setIsPlaying } = usePlayerStore.getState();
+  const { player, setSong, setIsPlaying, setIsLoading } = usePlayerStore.getState();
   if (!player) return;
 
-  await configureBackgroundAudio();
+  setSong(song);
+  setIsLoading(true);
+  try {
+    await configureBackgroundAudio();
 
-  const resolved = await resolvePlayableAudioSource(song.id);
-  const artwork = resolved.isOffline
-    ? null
-    : await getSongArtwork(song.id, song.title, song.artist).catch(() => null);
+    const resolved = await resolvePlayableAudioSource(song.id);
+    const artwork = resolved.isOffline
+      ? null
+      : await getSongArtwork(song.id, song.title, song.artist).catch(() => null);
 
-  player.replace({ uri: resolved.audioUrl, headers: resolved.headers });
-  player.play();
+    player.replace({ uri: resolved.audioUrl, headers: resolved.headers });
+    player.play();
 
-  const cleanTitle = artwork?.cleanTitle || song.title;
-  const cleanArtist = artwork?.cleanArtist || song.artist;
-  const bestArtwork =
-    resolved.localArtwork || song.coverUrl || artwork?.artworkUrl || "";
+    const cleanTitle = artwork?.cleanTitle || song.title;
+    const cleanArtist = artwork?.cleanArtist || song.artist;
+    const bestArtwork =
+      resolved.localArtwork || song.coverUrl || artwork?.artworkUrl || "";
 
-  setSong({
-    id: song.id,
-    title: cleanTitle,
-    artist: cleanArtist,
-    album: artwork?.album || song.album || "",
-    coverUrl: bestArtwork,
-    audioUrl: resolved.audioUrl,
-    duration: song.duration || 0,
-  });
-  setIsPlaying(true);
-
-  void syncLockScreenControls(player, {
-    title: cleanTitle,
-    artist: cleanArtist,
-    album: artwork?.album || song.album || "Dhun",
-    ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
-  });
-
-  if (!resolved.isOffline) {
-    void recordPlayStart({
-      source: "streaming",
-      videoId: song.id,
+    setSong({
+      id: song.id,
       title: cleanTitle,
       artist: cleanArtist,
-      ...(artwork?.album || song.album
-        ? { album: artwork?.album || song.album }
-        : {}),
-      ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
-      ...(song.duration ? { duration: song.duration } : {}),
-      playbackContext,
+      album: artwork?.album || song.album || "",
+      coverUrl: bestArtwork,
+      audioUrl: resolved.audioUrl,
+      duration: song.duration || 0,
     });
+    setIsPlaying(true);
+
+    void syncLockScreenControls(player, {
+      title: cleanTitle,
+      artist: cleanArtist,
+      album: artwork?.album || song.album || "Dhun",
+      ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
+    });
+
+    if (!resolved.isOffline) {
+      void recordPlayStart({
+        source: "streaming",
+        videoId: song.id,
+        title: cleanTitle,
+        artist: cleanArtist,
+        ...(artwork?.album || song.album
+          ? { album: artwork?.album || song.album }
+          : {}),
+        ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
+        ...(song.duration ? { duration: song.duration } : {}),
+        playbackContext,
+      });
+    }
+  } finally {
+    setIsLoading(false);
   }
 }

@@ -3,6 +3,7 @@ import { Asset } from "expo-asset";
 import type { DownloadTask } from "expo-file-system";
 import { pickLocalAudioFiles } from "../util/services/local-audio";
 import { API_URL, getSongUrl } from "../util/services/music-api";
+import { resolveAudioViaNativeExtractor } from "../util/services/native-extractor";
 import {
   clearAllDownloadRecords,
   deleteDownloadRecord,
@@ -233,9 +234,14 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
     let sourceUrl = `${API_URL}/music/play/${encodeURIComponent(cleanId)}`;
     try {
-      const resolved = await getSongUrl(cleanId);
-      if (resolved.audioUrl?.startsWith("http")) {
-        sourceUrl = resolved.audioUrl;
+      const nativeResolved = await resolveAudioViaNativeExtractor(cleanId);
+      if (nativeResolved?.audioUrl) {
+        sourceUrl = nativeResolved.audioUrl;
+      } else {
+        const resolved = await getSongUrl(cleanId);
+        if (resolved.audioUrl?.startsWith("http")) {
+          sourceUrl = resolved.audioUrl;
+        }
       }
     } catch {
       // Fall back to /music/play proxy URL

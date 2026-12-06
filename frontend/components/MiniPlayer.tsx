@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   View,
   Text,
   Image,
@@ -50,6 +51,7 @@ function buildWaveform(seedId: string, count = BAR_COUNT): number[] {
 export function MiniPlayer() {
   const currentSong = usePlayerStore((s) => s.currentSong);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isLoading = usePlayerStore((s) => s.isLoading);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
   const accentColor = usePlayerStore((s) => s.accentColor);
@@ -261,7 +263,9 @@ export function MiniPlayer() {
               justifyContent: "center",
             }}
           >
-            {isPlaying ? (
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#111111" />
+            ) : isPlaying ? (
               <Pause size={16} color="#111" fill="#111" />
             ) : (
               <Play

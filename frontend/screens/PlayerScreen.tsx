@@ -21,6 +21,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -118,15 +119,30 @@ async function extractCoverColor(uri: string, key: string): Promise<string> {
 function PillSeekBar() {
   const currentTime = usePlayerStore((s) => s.currentTime);
   const duration = usePlayerStore((s) => s.duration);
+  const isLoading = usePlayerStore((s) => s.isLoading);
   const player = usePlayerStore((s) => s.player);
   const setCurrentTime = usePlayerStore((s) => s.setCurrentTime);
 
   const barWidthSV = useSharedValue(0);
   const progressSV = useSharedValue(0);
   const isScrubbingSV = useSharedValue(false);
+  const pulseSV = useSharedValue(0);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+
+  useEffect(() => {
+    if (isLoading) {
+      pulseSV.value = 0;
+      pulseSV.value = withRepeat(
+        withTiming(1, { duration: 1050, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        false
+      );
+    } else {
+      pulseSV.value = 0;
+    }
+  }, [isLoading, pulseSV]);
 
   useEffect(() => {
     if (!isScrubbingSV.value) {
@@ -203,6 +219,17 @@ function PillSeekBar() {
     };
   });
 
+  const pulseWaveStyle = useAnimatedStyle(() => {
+    const w = barWidthSV.value > 0 ? barWidthSV.value : 300;
+    const waveWidth = 110;
+    const tx = -waveWidth + (w + waveWidth) * pulseSV.value;
+    const opacity = isLoading ? 0.35 + 0.35 * Math.sin(pulseSV.value * Math.PI) : 0;
+    return {
+      transform: [{ translateX: tx }],
+      opacity,
+    };
+  });
+
   const displayedTime = scrubTime !== null ? scrubTime : currentTime;
 
   return (
@@ -245,6 +272,25 @@ function PillSeekBar() {
             />
           ))}
         </View>
+
+        {/* Pulse wave loader while resolving/buffering */}
+        {isLoading && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: 110,
+                borderRadius: 25,
+                backgroundColor: "rgba(255,255,255,0.28)",
+              },
+              pulseWaveStyle,
+            ]}
+          />
+        )}
 
         {/* Filled progress capsule */}
         <Animated.View
@@ -291,6 +337,7 @@ export default function PlayerScreen() {
 
   const currentSong = usePlayerStore((s) => s.currentSong);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isLoading = usePlayerStore((s) => s.isLoading);
   const currentTime = usePlayerStore((s) => s.currentTime);
   const player = usePlayerStore((s) => s.player);
   const accentColor = usePlayerStore((s) => s.accentColor);
@@ -718,6 +765,7 @@ export default function PlayerScreen() {
 
           <Pressable
             onPress={togglePlay}
+            disabled={isLoading}
             style={{
               width: 64,
               height: 64,
@@ -728,7 +776,9 @@ export default function PlayerScreen() {
               opacity: currentSong ? 1 : 0.6,
             }}
           >
-            {isPlaying ? (
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#111111" />
+            ) : isPlaying ? (
               <Pause size={24} color="#111111" fill="#111111" />
             ) : (
               <Play size={24} color="#111111" fill="#111111" />
