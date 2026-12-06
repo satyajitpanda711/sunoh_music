@@ -1,4 +1,6 @@
 import express from "express";
+import path from "path";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import mongoose from "mongoose";
 import musicRouter from "./routes/music.routes.js";
@@ -25,15 +27,31 @@ app.use((req, res, next) => {
 });
 
 
+// Versioned API v1 routes (recommended for production APKs)
+app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/music", musicRouter);
+app.use("/api/v1/data", dataRouter);
+app.use("/api/v1/lyrics", lyricsRouter);
+
+// Legacy unversioned aliases for backwards compatibility
 app.use("/auth", authRouter);
 app.use("/music", musicRouter);
 app.use("/data", dataRouter);
 app.use("/lyrics", lyricsRouter);
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 app.get("/", (_req, res) => {
   res.json({
     message: "Sunoh API is running 🎵",
+    docs: "/docs",
+    v1: "/api/v1",
   });
+});
+
+app.get("/docs", (_req, res) => {
+  res.sendFile(path.resolve(__dirname, "../api-docs.html"));
 });
 
 app.get("/health", async (_req, res) => {

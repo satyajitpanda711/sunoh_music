@@ -6,13 +6,6 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from "@expo-google-fonts/inter";
-import {
-  Outfit_400Regular,
-  Outfit_600SemiBold,
-  Outfit_700Bold,
-  Outfit_800ExtraBold,
-} from "@expo-google-fonts/outfit";
-import { Anton_400Regular } from "@expo-google-fonts/anton";
 
 export function useAppFonts() {
   return useFonts({
@@ -20,11 +13,6 @@ export function useAppFonts() {
     InterMedium: Inter_500Medium,
     InterSemiBold: Inter_600SemiBold,
     InterBold: Inter_700Bold,
-    Outfit: Outfit_400Regular,
-    OutfitSemiBold: Outfit_600SemiBold,
-    OutfitBold: Outfit_700Bold,
-    OutfitExtraBold: Outfit_800ExtraBold,
-    Anton: Anton_400Regular,
   });
 }
 

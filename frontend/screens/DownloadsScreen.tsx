@@ -224,7 +224,7 @@ export default function DownloadsScreen() {
 
       const cleanTitle = artwork?.cleanTitle || track.title;
       const cleanArtist = artwork?.cleanArtist || track.artist;
-      const coverUrl = artwork?.artworkUrl || track.thumbnail;
+      const coverUrl = track.thumbnail || artwork?.artworkUrl;
       const resolvedColor = artwork?.color || track.color;
 
       setSong({
@@ -889,7 +889,7 @@ export default function DownloadsScreen() {
                     <Heart size={22} color="#ffffff" fill="#ffffff" />
                   </View>
                   <View className="flex-1">
-                    <GradientHeading fontSize={19} lineHeight={24} fontFamily="OutfitBold" letterSpacing={-0.4}>
+                    <GradientHeading fontSize={19} lineHeight={24} fontFamily="InterBold" letterSpacing={-0.4}>
                       Liked Songs Playlist
                     </GradientHeading>
                     <Text className="font-inter text-white/75 text-xs mt-0.5">

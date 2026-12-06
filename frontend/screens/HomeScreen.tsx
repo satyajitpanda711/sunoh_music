@@ -304,7 +304,7 @@ const NetflixRankedCard = memo(function NetflixRankedCard({
           bottom: 34,
           fontSize: 64,
           lineHeight: 68,
-          fontFamily: "Inter_700Bold",
+          fontFamily: "InterBold",
           color: "rgba(255,255,255,0.22)",
           zIndex: 0,
         }}
@@ -664,7 +664,7 @@ export default function HomeScreen() {
 
       const cleanTitle = artwork?.cleanTitle || song.title;
       const cleanArtist = artwork?.cleanArtist || song.artist;
-      const coverUrl = artwork?.artworkUrl || song.thumbnail;
+      const coverUrl = song.thumbnail || artwork?.artworkUrl;
 
       void recordPlayStart({
         source: "streaming",
@@ -956,12 +956,12 @@ export default function HomeScreen() {
               <GradientHeading
                 fontSize={30}
                 lineHeight={36}
-                fontFamily="OutfitBold"
+                fontFamily="InterBold"
                 letterSpacing={-0.7}
               >
                 {currentSong ? "In your rotation" : "Curated for you"}
               </GradientHeading>
-              <Text className="font-inter text-white/55 text-[13px] mt-0.5" numberOfLines={1}>
+              <Text className="font-inter text-white/55 text-[13px] mt-1 w-[60%]" numberOfLines={1}>
                 {currentSong
                   ? `Playing ${currentSong.title} · ${currentSong.artist}`
                   : "Fresh picks, charts & your offline library"}
@@ -1034,38 +1034,6 @@ export default function HomeScreen() {
               })}
             </ScrollView>
 
-            {/* Mood / Vibe Filter Chips */}
-            {!homePrefs.offlineMode && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                className="-mx-5 mt-2.5"
-                contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
-              >
-                {MOOD_CHIPS.map((mood) => {
-                  const active = selectedMood === mood;
-                  return (
-                    <Pressable
-                      key={mood}
-                      onPress={() => void handleSelectMood(mood)}
-                      className={`px-3.5 py-1.5 rounded-full border ${
-                        active
-                          ? "bg-white border-white"
-                          : "bg-white/5 border-white/10"
-                      }`}
-                    >
-                      <Text
-                        className={`font-inter-semibold text-xs ${
-                          active ? "text-[#111111]" : "text-white/75"
-                        }`}
-                      >
-                        {mood}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            )}
           </View>
 
           {/* Jump Back In / Resume Hero Card */}
@@ -1123,14 +1091,7 @@ export default function HomeScreen() {
                   )}
                 </Pressable>
 
-                <Pressable
-                  onPress={() => navigation.navigate("Player")}
-                  hitSlop={6}
-                  className="w-9 h-9 rounded-full bg-white/10 items-center justify-center"
-                  accessibilityLabel="Lyrics & Player"
-                >
-                  <Quote size={14} color="#ffffff" />
-                </Pressable>
+               
 
                 <Pressable
                   onPress={() => navigation.navigate("Queue")}
@@ -1168,7 +1129,7 @@ export default function HomeScreen() {
           {selectedMood !== "All" && (
             <View className="mt-6">
               <View className="flex-row items-center justify-between px-5 mb-3">
-                <GradientHeading fontSize={22} lineHeight={28} fontFamily="OutfitBold">
+                <GradientHeading fontSize={22} lineHeight={28} fontFamily="InterBold">
                   {`${selectedMood} Picks`}
                 </GradientHeading>
                 <Pressable onPress={() => void handleSelectMood("All")}>
@@ -1286,7 +1247,7 @@ export default function HomeScreen() {
           {homePrefs.pinnedSongs.length > 0 && (
             <View className="mt-6">
               <View className="flex-row items-center justify-between px-5 mb-3">
-                <GradientHeading fontSize={20} lineHeight={26} fontFamily="OutfitBold">
+                <GradientHeading fontSize={20} lineHeight={26} fontFamily="InterBold">
                   Pinned Rotation
                 </GradientHeading>
                 <Text className="font-inter text-white/50 text-xs">
@@ -1317,7 +1278,7 @@ export default function HomeScreen() {
           {(offlineSongs.length > 0 || homePrefs.offlineMode) && (
             <View className="mt-6">
               <View className="flex-row items-center justify-between px-5 mb-3.5">
-                <GradientHeading fontSize={21} lineHeight={27} fontFamily="OutfitBold" letterSpacing={-0.4}>
+                <GradientHeading fontSize={21} lineHeight={27} fontFamily="InterBold" letterSpacing={-0.4}>
                   Ready Offline
                 </GradientHeading>
                 <View className="flex-row items-center gap-2">
@@ -1397,17 +1358,17 @@ export default function HomeScreen() {
             !homePrefs.hiddenSections.includes("trending") &&
             madeForYouSongs.length > 0 && (
             <View className="mt-7">
-              <View className="flex-row items-center justify-between px-5 mb-3.5">
-                <GradientHeading fontSize={32} lineHeight={38} fontFamily="Anton" letterSpacing={0.6} uppercase>
+              <View className="flex-col items-left justify-left px-5 mb-3.5">
+                <GradientHeading fontSize={28} lineHeight={38} fontFamily="InterBold" letterSpacing={0.6} uppercase>
                   THE TRENDING TEN
                 </GradientHeading>
-                <View className="flex-row items-center gap-2">
-                  <Text className="font-inter-medium text-white/60 text-[12px]">
+                <View className="flex-row items-center mt-1 gap-2">
+                  <Text className="font-inter-medium text-white/30 text-[12px]">
                     {chartCountryName}&apos;s Top TEN
                   </Text>
                   <Pressable
                     onPress={() => setHomePrefs(toggleHomeSectionPref("trending"))}
-                    className="p-1.5 rounded-full bg-white/5"
+                    className="p-1.5 rounded-full "
                   >
                     <EyeOff size={13} color="rgba(255,255,255,0.5)" />
                   </Pressable>
@@ -1441,7 +1402,7 @@ export default function HomeScreen() {
             <View className="mt-7">
               <View className="flex-row items-center justify-between px-5 mb-3.5">
                 <View className="flex-1 pr-2">
-                  <GradientHeading fontSize={24} lineHeight={30} fontFamily="OutfitBold" letterSpacing={-0.6}>
+                  <GradientHeading fontSize={24} lineHeight={30} fontFamily="InterBold" letterSpacing={-0.6}>
                     Picked For You
                   </GradientHeading>
                   <Text className="font-inter text-white/60 text-xs mt-0.5">
@@ -1487,7 +1448,7 @@ export default function HomeScreen() {
             section.tracks.length > 0 ? (
               <View key={section.id} className="mt-7">
                 <View className="px-5 mb-3.5">
-                  <GradientHeading fontSize={22} lineHeight={28} fontFamily="OutfitBold" letterSpacing={-0.5}>
+                  <GradientHeading fontSize={22} lineHeight={28} fontFamily="InterBold" letterSpacing={-0.5}>
                     {section.title}
                   </GradientHeading>
                   <Text className="font-inter text-white/55 text-xs mt-0.5">
@@ -1522,7 +1483,7 @@ export default function HomeScreen() {
             <View className="mt-7">
               <View className="flex-row items-center justify-between px-5 mb-3.5">
                 <View className="flex-1 pr-2">
-                  <GradientHeading fontSize={22} lineHeight={28} fontFamily="OutfitBold" letterSpacing={-0.5}>
+                  <GradientHeading fontSize={22} lineHeight={28} fontFamily="InterBold" letterSpacing={-0.5}>
                     A Little Beyond Your Taste
                   </GradientHeading>
                   <Text className="font-inter text-white/55 text-xs mt-0.5">

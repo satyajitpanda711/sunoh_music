@@ -38,24 +38,41 @@ import {
   Pause,
   SkipForward,
   Repeat,
+  User,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
+import type { StackNavigationProp } from "@react-navigation/stack";
 import { usePlayerStore } from "../store/player-store";
 import { useDownloadStore } from "../store/download-store";
-import { getThumbnailColor, toggleLikeSong } from "../util/services/music-api";
+import {
+  getArtistDetails,
+  getThumbnailColor,
+  toggleLikeSong,
+  type ArtistDetailsResponse,
+  type TrackLyricsResponse,
+} from "../util/services/music-api";
 import { playQueueSong } from "../util/play-track";
 import {
   ExpandedLyricsOverlay,
   PlayerLyricsSection,
   type CardRect,
 } from "../components/PlayerLyricsSection";
-import type { TrackLyricsResponse } from "../util/services/music-api";
+import type { RootStackParamList } from "../navigation/navigation-ref";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 const FALLBACK_COVER =
   "https://upload.wikimedia.org/wikipedia/en/2/2b/BTS_-_Arirang_%28cover%29.png";
 const DEFAULT_BG = "#5A6B2C";
+
+function darkenHexColor(hex: string, factor = 0.55): string {
+  const clean = hex.replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#1a1a1f";
+  const r = Math.max(12, Math.round(parseInt(clean.slice(0, 2), 16) * factor));
+  const g = Math.max(12, Math.round(parseInt(clean.slice(2, 4), 16) * factor));
+  const b = Math.max(14, Math.round(parseInt(clean.slice(4, 6), 16) * factor));
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
 
 function formatTime(seconds: number): string {
   if (!seconds || isNaN(seconds)) return "0:00";
@@ -307,6 +324,31 @@ export default function PlayerScreen() {
   } | null>(null);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
   const [isInLyricsView, setIsInLyricsView] = useState(false);
+  const [artistInfo, setArtistInfo] = useState<ArtistDetailsResponse | null>(null);
+
+  useEffect(() => {
+    const rawArtist = currentSong?.artist?.trim();
+    if (
+      !rawArtist ||
+      rawArtist === "-" ||
+      rawArtist === "Unknown Artist" ||
+      rawArtist === "Direct Link"
+    ) {
+      setArtistInfo(null);
+      return;
+    }
+    let active = true;
+    getArtistDetails({ name: rawArtist })
+      .then((res) => {
+        if (active) setArtistInfo(res);
+      })
+      .catch(() => {
+        if (active) setArtistInfo(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentSong?.artist]);
 
   const liked = Boolean(currentSong?.id && likedVideoIds.includes(currentSong.id));
   const downloadItems = useDownloadStore((s) => s.items);
@@ -593,13 +635,29 @@ export default function PlayerScreen() {
         >
           {currentSong?.title || "Song Not Playing"}
         </Text>
-        <Text
-          className="font-inter text-white/85"
-          style={{ fontSize: 15, marginTop: 4 }}
-          numberOfLines={1}
+        <Pressable
+          disabled={!currentSong?.artist || currentSong.artist === "-"}
+          onPress={() => {
+            if (!currentSong?.artist) return;
+            (navigation as StackNavigationProp<RootStackParamList>).navigate(
+              "Artist",
+              {
+                artistId: artistInfo?.id,
+                name: currentSong.artist,
+                thumbnail: artistInfo?.thumbnail,
+              }
+            );
+          }}
+          className="active:opacity-75"
         >
-          {currentSong?.artist || "-"}
-        </Text>
+          <Text
+            className="font-inter text-white/85"
+            style={{ fontSize: 15, marginTop: 4 }}
+            numberOfLines={1}
+          >
+            {currentSong?.artist || "-"}
+          </Text>
+        </Pressable>
 
         {/* Interactive Pill Seek Bar */}
         <PillSeekBar />
@@ -758,6 +816,80 @@ export default function PlayerScreen() {
             onSyncUpdate={setLiveLyricsState}
           />
         </View>
+
+        {/* About the Artist Card (darker album-art color) */}
+        {currentSong?.artist &&
+          currentSong.artist !== "-" &&
+          currentSong.artist !== "Unknown Artist" && (
+            <Pressable
+              onPress={() =>
+                (navigation as StackNavigationProp<RootStackParamList>).navigate(
+                  "Artist",
+                  {
+                    artistId: artistInfo?.id,
+                    name: artistInfo?.name || currentSong.artist,
+                    thumbnail: artistInfo?.thumbnail,
+                  }
+                )
+              }
+              style={{
+                backgroundColor: darkenHexColor(bgColor, 0.52),
+                borderColor: "rgba(255,255,255,0.12)",
+              }}
+              className="mx-5 mt-5 mb-10 p-5 rounded-3xl border active:opacity-90"
+            >
+              <Text className="font-inter-bold text-white/90 text-sm mb-3">
+                About the artist
+              </Text>
+
+              <View className="flex-row items-center">
+                <View className="w-14 h-14 rounded-full overflow-hidden bg-white/10 mr-3.5">
+                  {artistInfo?.thumbnail ? (
+                    <Image
+                      source={{ uri: artistInfo.thumbnail }}
+                      className="w-full h-full"
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View className="flex-1 items-center justify-center">
+                      <User size={22} color="rgba(255,255,255,0.65)" />
+                    </View>
+                  )}
+                </View>
+
+                <View className="flex-1 pr-2">
+                  <Text
+                    className="font-inter-bold text-white/90 text-base"
+                    numberOfLines={1}
+                  >
+                    {artistInfo?.name || currentSong.artist}
+                  </Text>
+                  {!!artistInfo?.subscribers && (
+                    <Text
+                      className="font-inter text-white/70 text-xs mt-0.5"
+                      numberOfLines={1}
+                    >
+                      {artistInfo.subscribers}
+                    </Text>
+                  )}
+                </View>
+
+                <View className="px-3.5 py-1.5 rounded-full bg-white/15 border border-white/15">
+                  <Text className="font-inter-semibold text-white/90 text-xs">
+                    Explore
+                  </Text>
+                </View>
+              </View>
+
+              <Text
+                className="font-inter text-white/70 text-xs leading-5 mt-3.5"
+                numberOfLines={4}
+              >
+                {artistInfo?.description ||
+                  `Tap to explore ${artistInfo?.name || currentSong.artist}'s top tracks, albums, and similar artists.`}
+              </Text>
+            </Pressable>
+          )}
       </ScrollView>
 
       {expandedOriginRect && liveLyricsState?.lyrics ? (

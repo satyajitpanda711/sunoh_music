@@ -17,6 +17,7 @@ import QueueScreen from './screens/QueueScreen';
 import SavedLyricsScreen from './screens/SavedLyricsScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import PlaylistScreen from './screens/PlaylistScreen';
+import ArtistScreen from './screens/ArtistScreen';
 import LoginScreen from './screens/LoginScreen';
 import { CustomTabBar } from './components/CustomTabBar';
 import { PlayerStatusSync } from './components/PlayerStatusSync';
@@ -139,6 +140,13 @@ export default function App() {
           <Stack.Screen
             name="Playlist"
             component={PlaylistScreen}
+            options={{
+              ...TransitionPresets.SlideFromRightIOS,
+            }}
+          />
+          <Stack.Screen
+            name="Artist"
+            component={ArtistScreen}
             options={{
               ...TransitionPresets.SlideFromRightIOS,
             }}

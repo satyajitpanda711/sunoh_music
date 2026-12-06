@@ -331,6 +331,118 @@ export async function getYtmPlaylist(
   };
 }
 
+export interface YtmArtistDetails {
+  id: string;
+  name: string;
+  thumbnail: string;
+  subscribers: string;
+  description: string;
+  topSongs: YtmSongResult[];
+  albums: YtmCollectionResult[];
+  singles: YtmCollectionResult[];
+  similarArtists: YtmArtistResult[];
+}
+
+export async function getYtmArtistDetails(params: {
+  artistId?: string;
+  name?: string;
+}): Promise<YtmArtistDetails> {
+  const yt = await getClient();
+  let targetId = (params.artistId || "").trim();
+  const fallbackName = (params.name || "").trim();
+
+  if (!targetId && fallbackName) {
+    // Take first artist if comma-separated collaborations exist
+    const primaryName = fallbackName.split(/,|&|feat\.|ft\./i)[0]?.trim() || fallbackName;
+    const searchRes = await searchYtm(primaryName, "artists");
+    targetId = searchRes.artists[0]?.id || "";
+  }
+
+  if (!targetId) {
+    throw new Error("Artist not found");
+  }
+
+  const artistPage: any = await yt.music.getArtist(targetId);
+  const header: any = artistPage?.header ?? {};
+
+  const name = String(
+    header?.title?.text ?? header?.title ?? fallbackName ?? "Unknown Artist"
+  ).trim();
+  const thumbnail = pickThumbnail(header);
+  const subscribers = String(
+    header?.subscription_button?.subscriber_count_text?.text ??
+      header?.subscribers?.text ??
+      header?.subtitle?.text ??
+      ""
+  ).trim();
+  const description = String(
+    header?.description?.text ?? artistPage?.description ?? ""
+  ).trim();
+
+  const sections: any[] = Array.isArray(artistPage?.sections)
+    ? artistPage.sections
+    : [];
+
+  let topSongs: YtmSongResult[] = [];
+  let albums: YtmCollectionResult[] = [];
+  let singles: YtmCollectionResult[] = [];
+  let similarArtists: YtmArtistResult[] = [];
+
+  for (const sec of sections) {
+    const secTitle = String(
+      sec?.header?.title?.text ?? sec?.title?.text ?? sec?.title ?? ""
+    ).toLowerCase();
+    const contents: any[] = Array.isArray(sec?.contents) ? sec.contents : [];
+    if (contents.length === 0) continue;
+
+    if (secTitle.includes("song") || secTitle.includes("top")) {
+      const mapped = contents
+        .map(mapSong)
+        .filter((x): x is YtmSongResult => x !== null)
+        .map((s) => ({
+          ...s,
+          artist: s.artist && s.artist !== "Unknown Artist" ? s.artist : name,
+        }));
+      if (mapped.length > 0 && topSongs.length === 0) {
+        topSongs = mapped.slice(0, 15);
+      }
+    } else if (secTitle.includes("album")) {
+      const mapped = contents
+        .map((item) => mapCollection(item, "album"))
+        .filter((x): x is YtmCollectionResult => x !== null);
+      if (mapped.length > 0) albums = mapped.slice(0, 12);
+    } else if (secTitle.includes("single") || secTitle.includes("ep")) {
+      const mapped = contents
+        .map((item) => mapCollection(item, "album"))
+        .filter((x): x is YtmCollectionResult => x !== null);
+      if (mapped.length > 0) singles = mapped.slice(0, 12);
+    } else if (secTitle.includes("fan") || secTitle.includes("similar")) {
+      const mapped = contents
+        .map(mapArtist)
+        .filter((x): x is YtmArtistResult => x !== null);
+      if (mapped.length > 0) similarArtists = mapped.slice(0, 12);
+    }
+  }
+
+  // Fallback if YouTube Music didn't expose a Songs shelf
+  if (topSongs.length === 0 && name) {
+    const songSearch = await searchYtm(name, "songs");
+    topSongs = songSearch.songs.slice(0, 12);
+  }
+
+  return {
+    id: targetId,
+    name,
+    thumbnail: thumbnail || topSongs[0]?.thumbnail || "",
+    subscribers,
+    description,
+    topSongs,
+    albums,
+    singles,
+    similarArtists,
+  };
+}
+
 export async function getCountryTopCharts(countryCode = "IN"): Promise<{
   country: string;
   countryName: string;

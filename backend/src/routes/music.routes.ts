@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  getArtistDetails,
   getDependencyStatus,
   getForYouFeed,
   getIndiaTop10,
@@ -36,6 +37,7 @@ router.get("/color/:videoId", getMusicColor);
 router.get("/artwork/:videoId", getMusicArtwork);
 router.get("/top-india", optionalAuth, getIndiaTop10);
 router.get("/charts", optionalAuth, getIndiaTop10);
+router.get("/artist", getArtistDetails);
 router.get("/playlist/:id", getPlaylistDetails);
 router.post("/playlists/recent", requireAuth, recordRecentPlaylist);
 router.get("/for-you", optionalAuth, getForYouFeed);

@@ -235,14 +235,14 @@ export default function ProfileScreen() {
                       marginRight: 16,
                     }}
                   >
-                    <Text className="font-outfit-bold text-white text-2xl">
+                    <Text className="font-inter-bold text-white text-2xl">
                       {avatarInitial}
                     </Text>
                   </View>
 
                   <View className="flex-1 min-w-0">
                     <Text
-                      className="font-outfit-bold text-white text-xl"
+                      className="font-inter-bold text-white text-xl"
                       numberOfLines={1}
                     >
                       {user?.displayName || "Dhun Listener"}
@@ -265,7 +265,7 @@ export default function ProfileScreen() {
                 {/* 3-Column Stats Strip */}
                 <View className="flex-row pt-4 border-t border-white/10">
                   <View className="flex-1 items-center">
-                    <Text className="font-outfit-bold text-white text-lg">
+                    <Text className="font-inter-bold text-white text-lg">
                       {recentCount}
                     </Text>
                     <Text className="font-inter text-white/55 text-[11px]">
@@ -274,7 +274,7 @@ export default function ProfileScreen() {
                   </View>
                   <View className="w-[1px] bg-white/10" />
                   <View className="flex-1 items-center">
-                    <Text className="font-outfit-bold text-white text-lg">
+                    <Text className="font-inter-bold text-white text-lg">
                       {likedCount}
                     </Text>
                     <Text className="font-inter text-white/55 text-[11px]">
@@ -283,7 +283,7 @@ export default function ProfileScreen() {
                   </View>
                   <View className="w-[1px] bg-white/10" />
                   <View className="flex-1 items-center">
-                    <Text className="font-outfit-bold text-white text-lg">
+                    <Text className="font-inter-bold text-white text-lg">
                       {followingCount}
                     </Text>
                     <Text className="font-inter text-white/55 text-[11px]">
@@ -300,7 +300,7 @@ export default function ProfileScreen() {
                     <GradientHeading
                       fontSize={20}
                       lineHeight={26}
-                      fontFamily="OutfitBold"
+                      fontFamily="InterBold"
                       letterSpacing={-0.4}
                     >
                       Your Taste

@@ -1023,10 +1023,13 @@ export default function SearchScreen() {
             }
             renderItem={({ item }) => (
               <Pressable
-                onPress={() => {
-                  setQuery(item.name);
-                  void runSearch(item.name, "songs");
-                }}
+                onPress={() =>
+                  navigation.navigate("Artist", {
+                    artistId: item.id,
+                    name: item.name,
+                    thumbnail: item.thumbnail,
+                  })
+                }
                 className="flex-row items-center p-2.5 mb-2 rounded-2xl bg-white/5 border border-white/5 active:opacity-80"
               >
                 {item.thumbnail ? (

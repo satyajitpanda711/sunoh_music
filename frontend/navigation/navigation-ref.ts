@@ -22,6 +22,11 @@ export type RootStackParamList = {
     subtitle?: string;
     thumbnail?: string;
   };
+  Artist: {
+    artistId?: string;
+    name?: string;
+    thumbnail?: string;
+  };
 };
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();

@@ -69,7 +69,7 @@ export async function playQueueSong(
   const cleanTitle = artwork?.cleanTitle || song.title;
   const cleanArtist = artwork?.cleanArtist || song.artist;
   const bestArtwork =
-    resolved.localArtwork || artwork?.artworkUrl || song.coverUrl || "";
+    resolved.localArtwork || song.coverUrl || artwork?.artworkUrl || "";
 
   setSong({
     id: song.id,

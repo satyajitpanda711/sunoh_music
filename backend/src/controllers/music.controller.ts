@@ -25,10 +25,12 @@ import {
 } from "../services/recommendation-engine.js";
 import {
   getCountryTopCharts,
+  getYtmArtistDetails,
   getYtmPlaylist,
   getYtmSuggestions,
   searchYtm,
   testYtmAudioStream,
+  type YtmArtistDetails,
   type YtmSearchType,
   type YtmSongResult,
   type YtmStreamTestClient,
@@ -767,6 +769,48 @@ export async function getIndiaTop10(req: AuthenticatedRequest, res: Response) {
   } catch (error) {
     console.error("getIndiaTop10 error:", error);
     return res.status(500).json({ error: "Failed to fetch regional charts" });
+  }
+}
+
+const artistDetailsCache = new Map<
+  string,
+  { data: YtmArtistDetails; expiresAt: number }
+>();
+
+export async function getArtistDetails(req: Request, res: Response) {
+  try {
+    const artistId =
+      typeof req.query.artistId === "string" ? req.query.artistId.trim() : "";
+    const name =
+      typeof req.query.name === "string" ? req.query.name.trim() : "";
+
+    if (!artistId && !name) {
+      return res
+        .status(400)
+        .json({ error: "artistId or name query param is required" });
+    }
+
+    const cacheKey = artistId
+      ? `id:${artistId}`
+      : `name:${name.toLowerCase()}`;
+    const cached = artistDetailsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json(cached.data);
+    }
+
+    const details = await getYtmArtistDetails({ artistId, name });
+    const entry = {
+      data: details,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+    };
+    artistDetailsCache.set(`id:${details.id}`, entry);
+    if (details.name) {
+      artistDetailsCache.set(`name:${details.name.toLowerCase()}`, entry);
+    }
+    return res.json(details);
+  } catch (error) {
+    console.error("getArtistDetails error:", error);
+    return res.status(500).json({ error: "Failed to load artist details" });
   }
 }
 

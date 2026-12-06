@@ -47,7 +47,7 @@ export interface GradientHeadingProps {
   fontSize?: number;
   lineHeight?: number;
   letterSpacing?: number;
-  fontFamily?: "OutfitExtraBold" | "OutfitBold" | "OutfitSemiBold" | "Anton";
+  fontFamily?: "InterBold" | "InterSemiBold" | "InterMedium" | "Inter";
   uppercase?: boolean;
   accentColor?: string;
   style?: StyleProp<ViewStyle>;
@@ -62,7 +62,7 @@ export const GradientHeading = memo(function GradientHeading({
   fontSize = 30,
   lineHeight,
   letterSpacing = -0.7,
-  fontFamily = "OutfitExtraBold",
+  fontFamily = "InterBold",
   uppercase = false,
   accentColor: overrideAccent,
   style,

@@ -112,8 +112,8 @@ export function CustomTabBar({
                   marginTop: 4,
                   fontSize: 11,
                   fontFamily: isFocused
-                    ? "Inter_600SemiBold"
-                    : "Inter_400Regular",
+                    ? "InterSemiBold"
+                    : "Inter",
                   color,
                 }}
               >

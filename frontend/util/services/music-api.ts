@@ -9,7 +9,8 @@ const resolvedHost =
   !debuggerHost || debuggerHost === 'localhost' || debuggerHost === '127.0.0.1'
     ? fallbackHost
     : debuggerHost;
-export const API_URL = envApiUrl || `http://${resolvedHost}:5000`;
+const API_ROOT = (envApiUrl || `http://${resolvedHost}:5000`).replace(/\/+$/, "");
+export const API_URL = `${API_ROOT}/api/v1`;
 
 function authHeaders(extra?: Record<string, string>): Record<string, string> {
   const token = useAuthStore.getState().token;
@@ -289,6 +290,57 @@ export interface PlaylistDetailsResponse {
   thumbnail: string;
   trackCount: number;
   tracks: FeedTrack[];
+}
+
+export interface ArtistDetailsResponse {
+  id: string;
+  name: string;
+  thumbnail: string;
+  subscribers: string;
+  description: string;
+  topSongs: FeedTrack[];
+  albums: Array<{
+    id: string;
+    kind: "album" | "playlist";
+    title: string;
+    subtitle: string;
+    year?: string;
+    thumbnail: string;
+  }>;
+  singles: Array<{
+    id: string;
+    kind: "album" | "playlist";
+    title: string;
+    subtitle: string;
+    year?: string;
+    thumbnail: string;
+  }>;
+  similarArtists: Array<{
+    id: string;
+    name: string;
+    subtitle: string;
+    thumbnail: string;
+  }>;
+}
+
+export async function getArtistDetails(params: {
+  artistId?: string;
+  name?: string;
+}): Promise<ArtistDetailsResponse | null> {
+  try {
+    const qs = new URLSearchParams();
+    if (params.artistId) qs.set("artistId", params.artistId);
+    if (params.name) qs.set("name", params.name);
+    if (!qs.toString()) return null;
+
+    const response = await fetch(`${API_URL}/music/artist?${qs.toString()}`);
+    if (response.ok) {
+      return (await response.json()) as ArtistDetailsResponse;
+    }
+  } catch {
+    // non-fatal
+  }
+  return null;
 }
 
 export async function getPlaylistDetails(

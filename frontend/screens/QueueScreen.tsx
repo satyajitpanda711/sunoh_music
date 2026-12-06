@@ -77,7 +77,7 @@ export default function QueueScreen() {
               <ChevronLeft size={20} color="#ffffff" />
             </Pressable>
             <View className="flex-1">
-              <GradientHeading fontSize={24} lineHeight={29} fontFamily="OutfitBold">
+              <GradientHeading fontSize={24} lineHeight={29} fontFamily="InterBold">
                 Queue
               </GradientHeading>
               <Text className="font-inter text-white/60 text-xs" numberOfLines={1}>

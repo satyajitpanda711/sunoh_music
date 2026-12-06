@@ -11,10 +11,6 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        outfit: ["Outfit"],
-        "outfit-semibold": ["OutfitSemiBold"],
-        "outfit-bold": ["OutfitBold"],
-        "outfit-extrabold": ["OutfitExtraBold"],
         inter: ["Inter"],
         "inter-medium": ["InterMedium"],
         "inter-semibold": ["InterSemiBold"],

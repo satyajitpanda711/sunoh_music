@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dhun API v1 — Interactive Docs & Stream Tester</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: #0c0c0e;
+      color: #f4f4f5;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .sub { color: #a1a1aa; font-size: 13px; margin-bottom: 20px; }
+    .card {
+      background: #16161a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    label { font-size: 12px; color: #a1a1aa; display: block; margin-bottom: 4px; }
+    input, select {
+      background: #0c0c0e;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #fff;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      flex: 1;
+      min-width: 180px;
+    }
+    button {
+      background: #ffffff;
+      color: #111111;
+      border: none;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: rgba(255,255,255,0.1);
+      color: #ffffff;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    pre {
+      background: #09090b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 12px;
+      max-height: 360px;
+      color: #d4d4d8;
+    }
+    audio { width: 100%; margin-top: 10px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Dhun API v1 — Docs & Tester</h1>
+    <div class="sub">Test versioned backend routes (<code>/api/v1/...</code>), Artist Profile, Audio Stream, and direct InnerTube checks.</div>
+
+    <div class="card">
+      <label for="baseUrl">Backend Base URL (includes /api/v1)</label>
+      <div class="row">
+        <input id="baseUrl" value="http://localhost:5000/api/v1" />
+        <button class="secondary" onclick="testHealth()">Test /health</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom: 10px;">
+        <span class="badge">GET</span>
+        <strong>Quick Endpoint Runner</strong>
+      </div>
+      <div class="row" style="margin-bottom: 10px;">
+        <select id="preset" onchange="applyPreset()">
+          <option value="/music/ytm/search?q=Arijit%20Singh&type=songs">Search Songs (/music/ytm/search)</option>
+          <option value="/music/artist?name=Arijit%20Singh">Artist Profile (/music/artist?name=...)</option>
+          <option value="/music/charts?country=IN">Regional Charts (/music/charts)</option>
+          <option value="/music/stream/JGwWNGJdvx8">Resolve Audio Stream (/music/stream/:videoId)</option>
+          <option value="/lyrics/track?title=Tum%20Hi%20Ho&artist=Arijit%20Singh">Track Lyrics (/lyrics/track)</option>
+        </select>
+        <input id="endpointPath" value="/music/ytm/search?q=Arijit%20Singh&type=songs" />
+        <button onclick="runEndpoint()">Send</button>
+      </div>
+      <div id="audioBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom: 10px;">
+        <span class="badge">POST</span>
+        <strong>InnerTube Step 1 &amp; 2 Tester (Direct Browser Check)</strong>
+      </div>
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="ytVideoId" value="JGwWNGJdvx8" placeholder="YouTube videoId" />
+        <button class="secondary" onclick="testInnerTube()">Test Direct InnerTube</button>
+      </div>
+      <div class="sub" style="margin-bottom: 0;">Tests <code>youtube.com/youtubei/v1/player</code> directly (note: browser CORS or YouTube bot-checks may block direct InnerTube).</div>
+    </div>
+
+    <div class="card">
+      <label>Response</label>
+      <pre id="output">Click "Send" or "Test /health" to inspect output...</pre>
+    </div>
+  </div>
+
+  <script>
+    function applyPreset() {
+      document.getElementById("endpointPath").value = document.getElementById("preset").value;
+    }
+
+    function showOutput(obj) {
+      document.getElementById("output").textContent =
+        typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+    }
+
+    async function testHealth() {
+      const base = document.getElementById("baseUrl").value.replace(/\/api\/v1\/?$/, "");
+      try {
+        const res = await fetch(base + "/health");
+        showOutput({ status: res.status, data: await res.json() });
+      } catch (e) {
+        showOutput({ error: String(e) });
+      }
+    }
+
+    async function runEndpoint() {
+      const base = document.getElementById("baseUrl").value.replace(/\/+$/, "");
+      const path = document.getElementById("endpointPath").value;
+      const audioBox = document.getElementById("audioBox");
+      audioBox.innerHTML = "";
+      try {
+        const res = await fetch(base + path);
+        const data = await res.json();
+        showOutput({ status: res.status, url: base + path, data });
+        if (data && data.audioUrl) {
+          audioBox.innerHTML = `<audio controls src="${data.audioUrl}"></audio>`;
+        }
+      } catch (e) {
+        showOutput({ error: String(e) });
+      }
+    }
+
+    async function testInnerTube() {
+      const videoId = document.getElementById("ytVideoId").value.trim() || "JGwWNGJdvx8";
+      try {
+        const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            videoId,
+            context: {
+              client: { clientName: "ANDROID_VR", clientVersion: "1.60.19", hl: "en", gl: "US" }
+            }
+          })
+        });
+        const data = await res.json();
+        showOutput({
+          playabilityStatus: data?.playabilityStatus,
+          audioFormatsCount: (data?.streamingData?.adaptiveFormats || []).filter(f => (f.mimeType || "").startsWith("audio/")).length
+        });
+      } catch (e) {
+        showOutput({ error: String(e), note: "Browser CORS or YouTube bot check blocked direct InnerTube." });
+      }
+    }
+  </script>
+</body>
+</html>
