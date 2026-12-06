@@ -20,6 +20,8 @@ function extractUserIdFromHeader(req: Request): string | null {
   const token = header.slice(7).trim();
   if (!token) return null;
 
+
+  
   try {
     const payload = jwt.verify(token, JWT_SECRET) as { sub?: unknown };
     if (
