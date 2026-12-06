@@ -90,6 +90,8 @@ export async function searchSongs(query: string): Promise<SongMetadata[]> {
       "--no-warnings",
       "--force-ipv4",
       "--no-check-certificates",
+      "--js-runtimes",
+      "node",
       ...getCookiesArgs(),
     ]));
   } catch (err: any) {
@@ -183,12 +185,14 @@ export const getAudioUrl = async (videoId: string): Promise<SongUrl> => {
 
   const url = `https://www.youtube.com/watch?v=${cleanId}`;
 
-  // Shared flags: force IPv4, skip TLS issues, no playlist expansion
+  // Shared flags: force IPv4, skip TLS issues, enable Node JS runtime for YouTube EJS, no playlist expansion
   const sharedFlags = [
     "--force-ipv4",
     "--no-check-certificates",
     "--no-warnings",
     "--no-playlist",
+    "--js-runtimes",
+    "node",
     ...getCookiesArgs(),
   ];
 
@@ -221,9 +225,10 @@ export const getAudioUrl = async (videoId: string): Promise<SongUrl> => {
           thumbnail: "",
         };
       }
-    } catch (err: unknown) {
+    } catch (err: any) {
       lastError = err instanceof Error ? err : new Error(String(err));
-      console.log("FAILED:", lastError.message.slice(0, 100));
+      const stderr = typeof err?.stderr === "string" ? err.stderr.trim() : "";
+      console.log("FAILED:", (stderr || lastError.message).slice(0, 400));
     }
   }
 
