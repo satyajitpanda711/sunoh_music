@@ -18,9 +18,19 @@ function getCookiesArgs(): string[] {
 
   const explicitPath = process.env.YTDLP_COOKIES_PATH?.trim();
   if (explicitPath && fs.existsSync(explicitPath)) {
-    cachedCookiesPath = explicitPath;
-    console.log(`[yt-dlp] Using cookies file from YTDLP_COOKIES_PATH`);
-    return ["--cookies", explicitPath];
+    try {
+      // Copy to /tmp because Render Secret Files (/etc/secrets/...) are read-only
+      // and yt-dlp attempts to write updated cookies back to the file on exit.
+      const writablePath = path.join(os.tmpdir(), "sunoh-ytdlp-cookies.txt");
+      fs.copyFileSync(explicitPath, writablePath);
+      cachedCookiesPath = writablePath;
+      console.log(`[yt-dlp] Copied cookies from YTDLP_COOKIES_PATH to writable tmp`);
+      return ["--cookies", writablePath];
+    } catch {
+      cachedCookiesPath = explicitPath;
+      console.log(`[yt-dlp] Using cookies file from YTDLP_COOKIES_PATH`);
+      return ["--cookies", explicitPath];
+    }
   }
 
   const b64 = process.env.YTDLP_COOKIES_B64?.trim();
@@ -230,6 +240,42 @@ export const getAudioUrl = async (videoId: string): Promise<SongUrl> => {
       const stderr = typeof err?.stderr === "string" ? err.stderr.trim() : "";
       console.log("FAILED:", (stderr || lastError.message).slice(0, 400));
     }
+  }
+
+  // Fallback without cookies using mweb + bgutil POT server (avoids flagged cookie sessions)
+  try {
+    const potArgs = [
+      "-f",
+      "bestaudio[ext=m4a]/bestaudio",
+      "-g",
+      "--force-ipv4",
+      "--no-check-certificates",
+      "--no-warnings",
+      "--no-playlist",
+      "--js-runtimes",
+      "node",
+      "--extractor-args",
+      "youtube:player_client=mweb",
+      url,
+    ];
+    console.log("TRY (mweb+POT, no cookies): yt-dlp", potArgs.join(" "));
+    const { stdout } = await execFileAsync("yt-dlp", potArgs, {
+      maxBuffer: 1024 * 1024 * 10,
+    });
+    const audioUrl = extractUrl(stdout);
+    if (audioUrl) {
+      console.log("SUCCESS (mweb+POT)");
+      return {
+        audioUrl,
+        title: "",
+        artist: "",
+        duration: "",
+        thumbnail: "",
+      };
+    }
+  } catch (err: any) {
+    const stderr = typeof err?.stderr === "string" ? err.stderr.trim() : "";
+    console.log("FAILED (mweb+POT):", (stderr || err?.message || "").slice(0, 400));
   }
 
   // Fallback to youtubei.js (IOS / ANDROID / WEB) if yt-dlp fails
