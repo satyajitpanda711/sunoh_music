@@ -85,7 +85,7 @@ export async function playQueueSong(
   void syncLockScreenControls(player, {
     title: cleanTitle,
     artist: cleanArtist,
-    album: artwork?.album || song.album || "Sunoh",
+    album: artwork?.album || song.album || "Dhun",
     ...(bestArtwork ? { artworkUrl: bestArtwork } : {}),
   });
 

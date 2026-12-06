@@ -170,13 +170,13 @@ export default function LoginScreen() {
                 <SunohLogo />
               </View>
               <Text className="font-inter-bold text-white text-3xl tracking-tight">
-                Sunoh
+                Dhun
               </Text>
               <Text className="font-inter text-white/60 text-sm mt-1 text-center">
                 {mode === "login"
                   ? "Welcome back to your music"
                   : signupStep === 1
-                    ? "Create your personal Sunoh account"
+                    ? "Create your personal Dhun account"
                     : "Pick vibes & artists you love to tune your Home feed"}
               </Text>
             </View>

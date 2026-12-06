@@ -31,6 +31,8 @@ type PlayerStore = {
   queueSource: QueueSourceInfo | null;
   shuffleEnabled: boolean;
   repeatMode: "off" | "all";
+  sleepTimerMode: "off" | "15m" | "30m" | "end";
+  sleepTimerEndsAt: number | null;
 
   setSong: (song: Song) => void;
   setIsPlaying: (isPlaying: boolean) => void;
@@ -52,6 +54,9 @@ type PlayerStore = {
   stepPrev: () => Song | null;
   jumpToQueueIndex: (index: number) => Song | null;
   removeFromQueue: (songId: string) => void;
+  enqueueNext: (song: Song) => void;
+  enqueueLast: (song: Song) => void;
+  setSleepTimer: (mode: "off" | "15m" | "30m" | "end") => void;
 };
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
@@ -72,6 +77,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   queueSource: null,
   shuffleEnabled: false,
   repeatMode: "off",
+  sleepTimerMode: "off",
+  sleepTimerEndsAt: null,
 
   setSong: (song) => set({ currentSong: song }),
 
@@ -197,5 +204,62 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       queueTail: built.tail,
       currentNode: built.current,
     });
+  },
+
+  enqueueNext: (song) => {
+    const { queue, orderedQueue, currentSong, repeatMode } = get();
+    const filteredOrdered = orderedQueue.filter((s) => s.id !== song.id);
+    const currentIdx = currentSong
+      ? filteredOrdered.findIndex((s) => s.id === currentSong.id)
+      : -1;
+    const insertAt = currentIdx >= 0 ? currentIdx + 1 : 0;
+    const nextOrdered = [
+      ...filteredOrdered.slice(0, insertAt),
+      song,
+      ...filteredOrdered.slice(insertAt),
+    ];
+    const nextQueue = queue.some((s) => s.id === song.id) ? queue : [...queue, song];
+    const built = buildPlaybackQueue(nextOrdered, Math.max(0, currentIdx), {
+      shuffle: false,
+      repeat: repeatMode === "all",
+    });
+    set({
+      queue: nextQueue,
+      orderedQueue: built.ordered,
+      queueHead: built.head,
+      queueTail: built.tail,
+      currentNode: built.current,
+    });
+  },
+
+  enqueueLast: (song) => {
+    const { queue, orderedQueue, currentSong, repeatMode } = get();
+    const filteredOrdered = orderedQueue.filter((s) => s.id !== song.id);
+    const nextOrdered = [...filteredOrdered, song];
+    const currentIdx = currentSong
+      ? Math.max(0, nextOrdered.findIndex((s) => s.id === currentSong.id))
+      : 0;
+    const nextQueue = queue.some((s) => s.id === song.id) ? queue : [...queue, song];
+    const built = buildPlaybackQueue(nextOrdered, currentIdx, {
+      shuffle: false,
+      repeat: repeatMode === "all",
+    });
+    set({
+      queue: nextQueue,
+      orderedQueue: built.ordered,
+      queueHead: built.head,
+      queueTail: built.tail,
+      currentNode: built.current,
+    });
+  },
+
+  setSleepTimer: (mode) => {
+    const endsAt =
+      mode === "15m"
+        ? Date.now() + 15 * 60 * 1000
+        : mode === "30m"
+          ? Date.now() + 30 * 60 * 1000
+          : null;
+    set({ sleepTimerMode: mode, sleepTimerEndsAt: endsAt });
   },
 }));

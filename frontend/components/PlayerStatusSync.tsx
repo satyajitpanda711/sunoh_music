@@ -17,6 +17,9 @@ export function PlayerStatusSync() {
   const setDuration = usePlayerStore((s) => s.setDuration);
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const stepNext = usePlayerStore((s) => s.stepNext);
+  const sleepTimerMode = usePlayerStore((s) => s.sleepTimerMode);
+  const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
+  const setSleepTimer = usePlayerStore((s) => s.setSleepTimer);
 
   useEffect(() => {
     setPlayer(player);
@@ -50,13 +53,31 @@ export function PlayerStatusSync() {
   ]);
 
   useEffect(() => {
+    if (
+      (sleepTimerMode === "15m" || sleepTimerMode === "30m") &&
+      sleepTimerEndsAt &&
+      Date.now() >= sleepTimerEndsAt
+    ) {
+      player.pause();
+      setIsPlaying(false);
+      setSleepTimer("off");
+    }
+  }, [status.currentTime, sleepTimerMode, sleepTimerEndsAt, player, setIsPlaying, setSleepTimer]);
+
+  useEffect(() => {
     if (status.didJustFinish) {
+      if (sleepTimerMode === "end") {
+        player.pause();
+        setIsPlaying(false);
+        setSleepTimer("off");
+        return;
+      }
       const next = stepNext();
       if (next) {
         void playQueueSong(next, "playlist");
       }
     }
-  }, [status.didJustFinish, stepNext]);
+  }, [status.didJustFinish, stepNext, sleepTimerMode, player, setIsPlaying, setSleepTimer]);
 
   return null;
 }

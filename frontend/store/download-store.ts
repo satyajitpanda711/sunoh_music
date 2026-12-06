@@ -427,7 +427,7 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
         videoId: "sample_bts_dna",
         title: "DNA (Offline Sample)",
         artist: "BTS",
-        album: "Sunoh Offline Library",
+        album: "Dhun Offline Library",
         artwork: "",
         localUri,
         duration: 224,

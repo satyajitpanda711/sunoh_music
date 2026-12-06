@@ -47,7 +47,7 @@ export default function SplashScreen() {
         </View>
 
         <Text className="font-inter-bold text-white text-3xl tracking-tight mt-5">
-          Sunoh
+          Dhun
         </Text>
         <Text className="font-inter text-white/55 text-xs tracking-widest uppercase mt-1.5">
           Pure Music

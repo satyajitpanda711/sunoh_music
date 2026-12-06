@@ -667,7 +667,7 @@ export default function DownloadsScreen() {
                   Your offline library is empty
                 </Text>
                 <Text className="font-inter text-white/50 text-xs text-center mt-1">
-                  Import MP3, M4A, AAC, or FLAC files from your phone into Sunoh&apos;s persistent library.
+                  Import MP3, M4A, AAC, or FLAC files from your phone into Dhun&apos;s persistent library.
                 </Text>
                 <View className="flex-row gap-2.5 mt-4">
                   <Pressable

@@ -245,7 +245,7 @@ export default function ProfileScreen() {
                       className="font-outfit-bold text-white text-xl"
                       numberOfLines={1}
                     >
-                      {user?.displayName || "Sunoh Listener"}
+                      {user?.displayName || "Dhun Listener"}
                     </Text>
                     <Text
                       className="font-inter text-white/60 text-xs mt-0.5"

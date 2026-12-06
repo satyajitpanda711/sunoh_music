@@ -34,11 +34,34 @@ export interface LocalPlaylistRecord {
   createdAt: number;
 }
 
+export interface PinnedSongRecord {
+  id: string;
+  title: string;
+  artist: string;
+  thumbnail: string;
+  duration?: number;
+}
+
+export interface HomePrefsData {
+  pinnedSongs: PinnedSongRecord[];
+  hiddenVideoIds: string[];
+  hiddenSections: string[];
+  offlineMode: boolean;
+}
+
 interface LibraryStoreData {
   downloads: DownloadRecord[];
   localPlaylists: LocalPlaylistRecord[];
   playbackHistory: Record<string, { position: number; playedAt: number }>;
+  homePrefs?: HomePrefsData;
 }
+
+const DEFAULT_HOME_PREFS: HomePrefsData = {
+  pinnedSongs: [],
+  hiddenVideoIds: [],
+  hiddenSections: [],
+  offlineMode: false,
+};
 
 const EMPTY_DATA: LibraryStoreData = {
   downloads: [],
@@ -79,6 +102,18 @@ function readStore(): LibraryStoreData {
         parsed.playbackHistory && typeof parsed.playbackHistory === "object"
           ? parsed.playbackHistory
           : {},
+      homePrefs: {
+        pinnedSongs: Array.isArray(parsed.homePrefs?.pinnedSongs)
+          ? parsed.homePrefs.pinnedSongs
+          : [],
+        hiddenVideoIds: Array.isArray(parsed.homePrefs?.hiddenVideoIds)
+          ? parsed.homePrefs.hiddenVideoIds
+          : [],
+        hiddenSections: Array.isArray(parsed.homePrefs?.hiddenSections)
+          ? parsed.homePrefs.hiddenSections
+          : [],
+        offlineMode: Boolean(parsed.homePrefs?.offlineMode),
+      },
     };
     return cachedData;
   } catch {
@@ -213,4 +248,53 @@ export function createLocalPlaylist(id: string, name: string): void {
       ...store.localPlaylists,
     ],
   });
+}
+
+export function getHomePrefs(): HomePrefsData {
+  const prefs = readStore().homePrefs;
+  return prefs ? { ...DEFAULT_HOME_PREFS, ...prefs } : { ...DEFAULT_HOME_PREFS };
+}
+
+export function togglePinSongPref(song: PinnedSongRecord): HomePrefsData {
+  const store = readStore();
+  const current = store.homePrefs ?? { ...DEFAULT_HOME_PREFS };
+  const exists = current.pinnedSongs.some((p) => p.id === song.id);
+  const pinnedSongs = exists
+    ? current.pinnedSongs.filter((p) => p.id !== song.id)
+    : [song, ...current.pinnedSongs].slice(0, 12);
+  const nextPrefs: HomePrefsData = { ...current, pinnedSongs };
+  writeStore({ ...store, homePrefs: nextPrefs });
+  return nextPrefs;
+}
+
+export function hideSongFromHomePref(videoId: string): HomePrefsData {
+  const store = readStore();
+  const current = store.homePrefs ?? { ...DEFAULT_HOME_PREFS };
+  const hiddenVideoIds = current.hiddenVideoIds.includes(videoId)
+    ? current.hiddenVideoIds
+    : [...current.hiddenVideoIds, videoId];
+  const pinnedSongs = current.pinnedSongs.filter((p) => p.id !== videoId);
+  const nextPrefs: HomePrefsData = { ...current, hiddenVideoIds, pinnedSongs };
+  writeStore({ ...store, homePrefs: nextPrefs });
+  return nextPrefs;
+}
+
+export function toggleHomeSectionPref(sectionId: string): HomePrefsData {
+  const store = readStore();
+  const current = store.homePrefs ?? { ...DEFAULT_HOME_PREFS };
+  const exists = current.hiddenSections.includes(sectionId);
+  const hiddenSections = exists
+    ? current.hiddenSections.filter((id) => id !== sectionId)
+    : [...current.hiddenSections, sectionId];
+  const nextPrefs: HomePrefsData = { ...current, hiddenSections };
+  writeStore({ ...store, homePrefs: nextPrefs });
+  return nextPrefs;
+}
+
+export function setOfflineModePref(offlineMode: boolean): HomePrefsData {
+  const store = readStore();
+  const current = store.homePrefs ?? { ...DEFAULT_HOME_PREFS };
+  const nextPrefs: HomePrefsData = { ...current, offlineMode };
+  writeStore({ ...store, homePrefs: nextPrefs });
+  return nextPrefs;
 }
